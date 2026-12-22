@@ -3754,12 +3754,14 @@
         window.adminSaveInlineStaff = function (staffId) {
             var deptEl = byId('adm-ed-dept-' + staffId);
             var pwdEl = byId('adm-ed-pwd-' + staffId);
+            var mobileEl = byId('adm-ed-mobile-' + staffId);
             var newPwd = (pwdEl && pwdEl.value || '').trim();
             if (newPwd && newPwd.length < 4) { showToast('Password min 4 chars.'); return; }
             var staffList = getStaffList();
             for (var i = 0; i < staffList.length; i++) {
                 if (staffList[i].id === staffId) {
                     if (deptEl) staffList[i].dept = deptEl.value;
+                    if (mobileEl) staffList[i].mobile = (mobileEl.value || '').trim();
                     if (newPwd) setPortalPassword(staffList[i], newPwd);
                     break;
                 }
@@ -4028,6 +4030,7 @@
                         '<td><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
                         '<select id="adm-ed-dept-' + escapeHtml(stf.id) + '" class="field-select" style="padding:5px 8px;font-size:11.5px;max-width:150px;">' + dOpts + '</select>' +
                         '<input type="password" id="adm-ed-pwd-' + escapeHtml(stf.id) + '" class="field-input" style="padding:5px 8px;font-size:11.5px;max-width:120px;" placeholder="New password">' +
+                        '<input type="tel" id="adm-ed-mobile-' + escapeHtml(stf.id) + '" class="field-input" style="padding:5px 8px;font-size:11.5px;max-width:120px;" maxlength="10" placeholder="Mobile (WhatsApp)" value="' + escapeHtml(stf.mobile || '') + '">' +
                         '<button type="button" class="btn btn-primary btn-sm" style="padding:5px 10px;" onclick="adminSaveInlineStaff(\'' + escapeHtml(stf.id) + '\')">Save</button>' +
                         '</div></td>' +
                         '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm ' + (isAct ? 'btn-accent' : 'btn-danger') + '" style="padding:4px 10px;font-size:11px;" onclick="adminToggleStaffStatus(\'' + escapeHtml(stf.id) + '\')">' + (isAct ? 'Active' : 'Inactive') + '</button>' +
