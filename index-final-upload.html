@@ -3179,7 +3179,8 @@
                     '<div class="gallery-thumb">' + media + '</div>' +
                     '<span class="pill-badge" style="font-size:10px;">' + escapeHtml(g.cat) + '</span>' +
                     '<h4 style="margin:8px 0 4px;font-size:15px;font-weight:800;">' + escapeHtml(g.title) + '</h4>' +
-                    '<p style="margin:0;font-size:12px;color:#475569;">' + escapeHtml(g.caption) + '</p>' +
+                    '<p style="margin:0 0 12px;font-size:12px;color:#475569;">' + escapeHtml(g.caption) + '</p>' +
+                    '<button type="button" class="btn btn-primary btn-sm" style="width:100%;" onclick="prefillLeadForm(\'' + escapeHtml(g.title) + '\')">Apply Now \u2192</button>' +
                     '</div>';
             }
             grid.innerHTML = html;
