@@ -3787,7 +3787,7 @@
             showToast('Staff ' + id + ' saved!');
             if (mobile && confirm(name + ' ko WhatsApp par login ID-password bhejein?')) {
                 var waText = 'Namaste ' + name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
-                window.open('https://wa.me/91' + mobile + '?text=' + encodeURIComponent(waText), '_blank');
+                window.open('https://wa.me/91' + String(mobile).replace(/[^0-9]/g, '').slice(-10) + '?text=' + encodeURIComponent(waText), '_blank');
             }
         };
 
@@ -3807,9 +3807,19 @@
                 }
             }
             writeStorage(STORAGE_KEYS.STAFF, staffList);
-            if (pwdEl) pwdEl.value = '';
+            var savedStaff = null;
+            for (var k = 0; k < staffList.length; k++) {
+                if (staffList[k].id === staffId) { savedStaff = staffList[k]; break; }
+            }
             renderAdminDashboard();
             showToast('Updated ' + staffId + '.');
+            if (newPwd && savedStaff && savedStaff.mobile &&
+                confirm(savedStaff.name + ' ka naya password WhatsApp par bhejein?')) {
+                var waText = 'Namaste ' + savedStaff.name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + savedStaff.id + '\nPassword: ' + newPwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
+                window.open('https://wa.me/91' + savedStaff.mobile + '?text=' + encodeURIComponent(waText), '_blank');
+            } else if (newPwd && savedStaff && !savedStaff.mobile) {
+                showToast('Password save ho gaya. WhatsApp bhejne ke liye pehle is staff ka mobile number likhkar Save karo.');
+            }
         };
 
         window.adminWhatsAppStaffLogin = function (staffId) {
@@ -3818,11 +3828,14 @@
             for (var i = 0; i < staffList.length; i++) {
                 if (staffList[i].id === staffId) { stf = staffList[i]; break; }
             }
-            if (!stf || !stf.mobile) { showToast('Is staff ka mobile number save nahi hai.'); return; }
-            var pwd = prompt(stf.name + ' ka password likho (WhatsApp par bhejne ke liye):');
+            if (!stf || !stf.mobile) { showToast('Is staff ka mobile number save nahi hai. Pehle Mobile box mein number likhkar Save karo.'); return; }
+            var pwdBox = byId('adm-ed-pwd-' + staffId);
+            var pwd = (pwdBox && pwdBox.value || '').trim();
+            if (!pwd) pwd = prompt(stf.name + ' ka password likho (WhatsApp par bhejne ke liye):');
             if (!pwd) return;
+            var mob = String(stf.mobile).replace(/[^0-9]/g, '').slice(-10);
             var waText = 'Namaste ' + stf.name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + stf.id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
-            window.open('https://wa.me/91' + stf.mobile + '?text=' + encodeURIComponent(waText), '_blank');
+            window.open('https://wa.me/91' + mob + '?text=' + encodeURIComponent(waText), '_blank');
         };
 
         window.adminDeleteStaff = function (staffId) {
