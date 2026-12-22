@@ -1486,6 +1486,7 @@
                     </div>
                     <div><label class="field-label" for="ns-ref">Ref / Date</label><input type="text" id="ns-ref" class="field-input" placeholder="25/11/2026"></div>
                     <div><label class="field-label" for="ns-pwd">Password *</label><input type="password" id="ns-pwd" class="field-input" required minlength="4" placeholder="New staff password"></div>
+                    <div><label class="field-label" for="ns-mobile">Mobile (WhatsApp)</label><input type="tel" id="ns-mobile" class="field-input" pattern="[0-9]{10}" maxlength="10" placeholder="10 digit mobile"></div>
                     <button type="submit" class="btn btn-primary btn-full">+ Add Staff</button>
                 </form>
                 <div class="table-wrap">
@@ -3724,17 +3725,18 @@
             var dept = byId('ns-dept').value;
             var ref = (byId('ns-ref').value || '').trim() || '-';
             var pwd = (byId('ns-pwd').value || '').trim();
+            var mobile = (byId('ns-mobile') && byId('ns-mobile').value || '').trim();
             if (!id || !name || pwd.length < 4 || id === 'MERVYN04') { showToast('Invalid Staff details.'); return; }
 
             var staffList = getStaffList();
             var found = false;
             for (var i = 0; i < staffList.length; i++) {
                 if (staffList[i].id.toUpperCase() === id) {
-                    staffList[i].name = name; staffList[i].dept = dept; staffList[i].ref = ref; setPortalPassword(staffList[i], pwd); staffList[i].active = true;
+                    staffList[i].name = name; staffList[i].dept = dept; staffList[i].ref = ref; if (mobile) staffList[i].mobile = mobile; setPortalPassword(staffList[i], pwd); staffList[i].active = true;
                     found = true; break;
                 }
             }
-            if (!found) staffList.push({ id: id, name: name, dept: dept, ref: ref, passwordHash: hashPortalPassword(pwd), active: true });
+            if (!found) staffList.push({ id: id, name: name, dept: dept, ref: ref, mobile: mobile, passwordHash: hashPortalPassword(pwd), active: true });
             var deletedStaff = readStorage(STORAGE_KEYS.DELETED_STAFF, []);
             if (Array.isArray(deletedStaff)) {
                 writeStorage(STORAGE_KEYS.DELETED_STAFF, deletedStaff.filter(function (x) { return x !== id; }));
@@ -3743,6 +3745,10 @@
             byId('adm-add-staff-form').reset();
             renderAdminDashboard();
             showToast('Staff ' + id + ' saved!');
+            if (mobile && confirm(name + ' ko WhatsApp par login ID-password bhejein?')) {
+                var waText = 'Namaste ' + name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
+                window.open('https://wa.me/91' + mobile + '?text=' + encodeURIComponent(waText), '_blank');
+            }
         };
 
         window.adminSaveInlineStaff = function (staffId) {
@@ -3762,6 +3768,19 @@
             if (pwdEl) pwdEl.value = '';
             renderAdminDashboard();
             showToast('Updated ' + staffId + '.');
+        };
+
+        window.adminWhatsAppStaffLogin = function (staffId) {
+            var staffList = getStaffList();
+            var stf = null;
+            for (var i = 0; i < staffList.length; i++) {
+                if (staffList[i].id === staffId) { stf = staffList[i]; break; }
+            }
+            if (!stf || !stf.mobile) { showToast('Is staff ka mobile number save nahi hai.'); return; }
+            var pwd = prompt(stf.name + ' ka password likho (WhatsApp par bhejne ke liye):');
+            if (!pwd) return;
+            var waText = 'Namaste ' + stf.name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + stf.id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
+            window.open('https://wa.me/91' + stf.mobile + '?text=' + encodeURIComponent(waText), '_blank');
         };
 
         window.adminDeleteStaff = function (staffId) {
@@ -4012,7 +4031,9 @@
                         '<button type="button" class="btn btn-primary btn-sm" style="padding:5px 10px;" onclick="adminSaveInlineStaff(\'' + escapeHtml(stf.id) + '\')">Save</button>' +
                         '</div></td>' +
                         '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm ' + (isAct ? 'btn-accent' : 'btn-danger') + '" style="padding:4px 10px;font-size:11px;" onclick="adminToggleStaffStatus(\'' + escapeHtml(stf.id) + '\')">' + (isAct ? 'Active' : 'Inactive') + '</button>' +
-                        '<button type="button" class="btn btn-danger btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminDeleteStaff(\'' + escapeHtml(stf.id) + '\')">🗑 Delete</button></div></td>' +
+                        '<button type="button" class="btn btn-danger btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminDeleteStaff(\'' + escapeHtml(stf.id) + '\')">🗑 Delete</button>' +
+                        (stf.mobile ? '<button type="button" class="btn btn-accent btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminWhatsAppStaffLogin(\'' + escapeHtml(stf.id) + '\')">💬 WhatsApp Login</button>' : '') +
+                        '</div></td>' +
                         '</tr>';
                 }
                 sBody.innerHTML = sRows;
