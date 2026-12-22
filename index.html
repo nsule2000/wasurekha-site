@@ -1486,6 +1486,7 @@
                     </div>
                     <div><label class="field-label" for="ns-ref">Ref / Date</label><input type="text" id="ns-ref" class="field-input" placeholder="25/11/2026"></div>
                     <div><label class="field-label" for="ns-pwd">Password *</label><input type="password" id="ns-pwd" class="field-input" required minlength="4" placeholder="New staff password"></div>
+                    <div><label class="field-label" for="ns-mobile">Mobile (WhatsApp)</label><input type="tel" id="ns-mobile" class="field-input" pattern="[0-9]{10}" maxlength="10" placeholder="10 digit mobile"></div>
                     <button type="submit" class="btn btn-primary btn-full">+ Add Staff</button>
                 </form>
                 <div class="table-wrap">
@@ -1762,6 +1763,7 @@
                     <div><label class="field-label" for="pr-biz">Business Name *</label><input type="text" id="pr-biz" class="field-input" required placeholder="Firm / Dealership"></div>
                     <div><label class="field-label" for="pr-city">City *</label><input type="text" id="pr-city" class="field-input" required placeholder="e.g., Amravati"></div>
                 </div>
+                <div><label class="field-label" for="pr-mobile">Mobile Number (WhatsApp) *</label><input type="tel" id="pr-mobile" class="field-input" required pattern="[0-9]{10}" maxlength="10" placeholder="10 digit mobile number"></div>
                 <div class="grid-2" style="gap:10px;">
                     <div>
                         <label class="field-label" for="pr-gst">GST Status *</label>
@@ -3321,23 +3323,58 @@
             var partners = getPartnersList();
             var newCode = 'WPL-DSA-' + (101 + partners.length);
             var gstVal = byId('pr-gst').value;
+            var plainPwd = byId('pr-pwd').value || '';
+            var mobileVal = (byId('pr-mobile').value || '').trim();
             var newPrt = {
                 code: newCode,
                 businessName: (byId('pr-biz').value || '').trim(),
-                passwordHash: hashPortalPassword(byId('pr-pwd').value || ''),
+                passwordHash: hashPortalPassword(plainPwd),
                 city: (byId('pr-city').value || '').trim(),
+                mobile: mobileVal,
                 gst: gstVal,
                 commPct: (gstVal === 'GST Registered') ? 1.5 : 1.0,
                 status: 'Approved'
             };
             partners.push(newPrt);
             writeStorage(STORAGE_KEYS.PARTNERS, partners);
+            // Google Sheet mein registration ki jaankari (password kabhi nahi)
+            if (GOOGLE_SHEET_API_URL) {
+                fetch(GOOGLE_SHEET_API_URL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: 'lead',
+                        id: newCode,
+                        name: newPrt.businessName,
+                        phone: mobileVal,
+                        product: 'New DSA Registration',
+                        dept: 'General Info & DSA (info@wasurekha.com)',
+                        city: newPrt.city,
+                        note: 'DSA Code: ' + newCode + ' | GST: ' + gstVal + ' | Slab: ' + newPrt.commPct + '%',
+                        date: getTimestampNow().split(',')[0]
+                    })
+                }).catch(function () {});
+            }
             writeStorage(STORAGE_KEYS.SESSION, { role: 'partner', partnerCode: newPrt.code, businessName: newPrt.businessName });
             byId('partner-reg-form').reset();
             syncHeaderAuth();
-            closeModal('modal-login');
-            openView('partner');
-            showToast('DSA Code ' + newCode + ' created & logged in!');
+            // Confirmation screen: ID-password + WhatsApp par bhejne ka button
+            var waText = 'Namaste ' + newPrt.businessName + ', Wasurekha Property & Loans mein aapka DSA registration ho gaya hai.\n\nDSA ID: ' + newCode + '\nPassword: ' + plainPwd + '\nLogin: wasurekha.com par Partner Login\n\nPassword kisi ke saath share na karein. Madad ke liye call karein: 8411908886';
+            var waLink = 'https://wa.me/91' + mobileVal + '?text=' + encodeURIComponent(waText);
+            var form = byId('partner-reg-form');
+            form.innerHTML = '<div style="text-align:center;padding:6px 0;">' +
+                '<div style="font-size:40px;">🎉</div>' +
+                '<h3 style="margin:6px 0 4px;font-size:19px;font-weight:900;color:#0F172A;">Registration Ho Gaya!</h3>' +
+                '<p style="margin:0 0 14px;color:#475569;font-size:13.5px;">Aapka DSA ID aur password neeche hai. WhatsApp par bhej kar save kar lo.</p>' +
+                '<div style="background:#F0FDF4;border:1.5px solid #BBF7D0;border-radius:14px;padding:16px;margin-bottom:14px;text-align:left;">' +
+                '<div style="font-size:13px;color:#475569;">DSA ID</div>' +
+                '<div style="font-size:22px;font-weight:900;color:#047857;margin-bottom:8px;">' + escapeHtml(newCode) + '</div>' +
+                '<div style="font-size:13px;color:#475569;">Password</div>' +
+                '<div style="font-size:18px;font-weight:800;color:#0F172A;">' + escapeHtml(plainPwd) + '</div></div>' +
+                '<a href="' + waLink + '" target="_blank" rel="noopener" class="btn btn-accent btn-full" style="display:block;text-decoration:none;padding:12px;margin-bottom:10px;">💬 WhatsApp par ID-Password Bhejo</a>' +
+                '<button type="button" class="btn btn-primary btn-full" style="padding:12px;" onclick="closeModal(\'modal-login\'); openView(\'partner\');">Partner Portal Kholo →</button></div>';
+            showToast('DSA Code ' + newCode + ' created!');
         };
 
         /* =========================================================
@@ -3688,17 +3725,18 @@
             var dept = byId('ns-dept').value;
             var ref = (byId('ns-ref').value || '').trim() || '-';
             var pwd = (byId('ns-pwd').value || '').trim();
+            var mobile = (byId('ns-mobile') && byId('ns-mobile').value || '').trim();
             if (!id || !name || pwd.length < 4 || id === 'MERVYN04') { showToast('Invalid Staff details.'); return; }
 
             var staffList = getStaffList();
             var found = false;
             for (var i = 0; i < staffList.length; i++) {
                 if (staffList[i].id.toUpperCase() === id) {
-                    staffList[i].name = name; staffList[i].dept = dept; staffList[i].ref = ref; setPortalPassword(staffList[i], pwd); staffList[i].active = true;
+                    staffList[i].name = name; staffList[i].dept = dept; staffList[i].ref = ref; if (mobile) staffList[i].mobile = mobile; setPortalPassword(staffList[i], pwd); staffList[i].active = true;
                     found = true; break;
                 }
             }
-            if (!found) staffList.push({ id: id, name: name, dept: dept, ref: ref, passwordHash: hashPortalPassword(pwd), active: true });
+            if (!found) staffList.push({ id: id, name: name, dept: dept, ref: ref, mobile: mobile, passwordHash: hashPortalPassword(pwd), active: true });
             var deletedStaff = readStorage(STORAGE_KEYS.DELETED_STAFF, []);
             if (Array.isArray(deletedStaff)) {
                 writeStorage(STORAGE_KEYS.DELETED_STAFF, deletedStaff.filter(function (x) { return x !== id; }));
@@ -3707,17 +3745,23 @@
             byId('adm-add-staff-form').reset();
             renderAdminDashboard();
             showToast('Staff ' + id + ' saved!');
+            if (mobile && confirm(name + ' ko WhatsApp par login ID-password bhejein?')) {
+                var waText = 'Namaste ' + name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
+                window.open('https://wa.me/91' + mobile + '?text=' + encodeURIComponent(waText), '_blank');
+            }
         };
 
         window.adminSaveInlineStaff = function (staffId) {
             var deptEl = byId('adm-ed-dept-' + staffId);
             var pwdEl = byId('adm-ed-pwd-' + staffId);
+            var mobileEl = byId('adm-ed-mobile-' + staffId);
             var newPwd = (pwdEl && pwdEl.value || '').trim();
             if (newPwd && newPwd.length < 4) { showToast('Password min 4 chars.'); return; }
             var staffList = getStaffList();
             for (var i = 0; i < staffList.length; i++) {
                 if (staffList[i].id === staffId) {
                     if (deptEl) staffList[i].dept = deptEl.value;
+                    if (mobileEl) staffList[i].mobile = (mobileEl.value || '').trim();
                     if (newPwd) setPortalPassword(staffList[i], newPwd);
                     break;
                 }
@@ -3726,6 +3770,19 @@
             if (pwdEl) pwdEl.value = '';
             renderAdminDashboard();
             showToast('Updated ' + staffId + '.');
+        };
+
+        window.adminWhatsAppStaffLogin = function (staffId) {
+            var staffList = getStaffList();
+            var stf = null;
+            for (var i = 0; i < staffList.length; i++) {
+                if (staffList[i].id === staffId) { stf = staffList[i]; break; }
+            }
+            if (!stf || !stf.mobile) { showToast('Is staff ka mobile number save nahi hai.'); return; }
+            var pwd = prompt(stf.name + ' ka password likho (WhatsApp par bhejne ke liye):');
+            if (!pwd) return;
+            var waText = 'Namaste ' + stf.name + ', Wasurekha Property & Loans staff portal ka login:\n\nStaff ID: ' + stf.id + '\nPassword: ' + pwd + '\nLogin: wasurekha.com par Staff Login\n\nPassword kisi ke saath share na karein.';
+            window.open('https://wa.me/91' + stf.mobile + '?text=' + encodeURIComponent(waText), '_blank');
         };
 
         window.adminDeleteStaff = function (staffId) {
@@ -3973,10 +4030,13 @@
                         '<td><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">' +
                         '<select id="adm-ed-dept-' + escapeHtml(stf.id) + '" class="field-select" style="padding:5px 8px;font-size:11.5px;max-width:150px;">' + dOpts + '</select>' +
                         '<input type="password" id="adm-ed-pwd-' + escapeHtml(stf.id) + '" class="field-input" style="padding:5px 8px;font-size:11.5px;max-width:120px;" placeholder="New password">' +
+                        '<input type="tel" id="adm-ed-mobile-' + escapeHtml(stf.id) + '" class="field-input" style="padding:5px 8px;font-size:11.5px;max-width:120px;" maxlength="10" placeholder="Mobile (WhatsApp)" value="' + escapeHtml(stf.mobile || '') + '">' +
                         '<button type="button" class="btn btn-primary btn-sm" style="padding:5px 10px;" onclick="adminSaveInlineStaff(\'' + escapeHtml(stf.id) + '\')">Save</button>' +
                         '</div></td>' +
                         '<td><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn btn-sm ' + (isAct ? 'btn-accent' : 'btn-danger') + '" style="padding:4px 10px;font-size:11px;" onclick="adminToggleStaffStatus(\'' + escapeHtml(stf.id) + '\')">' + (isAct ? 'Active' : 'Inactive') + '</button>' +
-                        '<button type="button" class="btn btn-danger btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminDeleteStaff(\'' + escapeHtml(stf.id) + '\')">🗑 Delete</button></div></td>' +
+                        '<button type="button" class="btn btn-danger btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminDeleteStaff(\'' + escapeHtml(stf.id) + '\')">🗑 Delete</button>' +
+                        (stf.mobile ? '<button type="button" class="btn btn-accent btn-sm" style="padding:4px 10px;font-size:11px;" onclick="adminWhatsAppStaffLogin(\'' + escapeHtml(stf.id) + '\')">💬 WhatsApp Login</button>' : '') +
+                        '</div></td>' +
                         '</tr>';
                 }
                 sBody.innerHTML = sRows;
