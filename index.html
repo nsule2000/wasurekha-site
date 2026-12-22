@@ -2249,7 +2249,7 @@
             STORAGE_KEYS.ADMIN, STORAGE_KEYS.STAFF, STORAGE_KEYS.PARTNERS,
             STORAGE_KEYS.FILES, STORAGE_KEYS.LEADS, STORAGE_KEYS.JOBS,
             STORAGE_KEYS.RATES, STORAGE_KEYS.GALLERY, 'wpl_v4_reviews',
-            STORAGE_KEYS.THEME
+            STORAGE_KEYS.THEME, STORAGE_KEYS.DELETED_STAFF, STORAGE_KEYS.DELETED_FILES
         ];
         var _portalApplyingRemote = false;
         var _portalSyncTimer = null;
@@ -3304,6 +3304,10 @@
                 return;
             }
             if (syncCode) setPortalSyncCode(syncCode);
+            if (portalSyncEnabled()) {
+                loadPortalFromSheet(function () { doPortalLogin(); });
+                return;
+            }
             doPortalLogin();
         };
 
