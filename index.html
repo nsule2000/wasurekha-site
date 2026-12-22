@@ -562,9 +562,9 @@
         </section>
 
         <!-- CUSTOMER REVIEWS & TESTIMONIALS SECTION (HOME PAGE) -->
-        <section id="home-reviews-sec" class="public-page-view active" style="padding:48px 0;background:#FFFFFF;border-bottom:1px solid #E2E8F0;">
+        <section id="home-reviews-sec" class="public-page-view active" style="padding:22px 0;background:#FFFFFF;border-bottom:1px solid #E2E8F0;">
             <div class="container">
-                <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:22px;">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
                     <div>
                         <span class="pill-badge badge-gold">⭐ Verified Customer &amp; DSA Reviews</span>
                         <h2 class="section-title" style="margin-bottom:4px;">What Customers &amp; Partners Say</h2>
@@ -575,7 +575,7 @@
 
                 <div class="grid-2" style="align-items:start;">
                     <!-- Reviews List -->
-                    <div id="reviews-list-box" style="display:flex;flex-direction:column;gap:14px;"></div>
+                    <div style="overflow:hidden;position:relative;"><div id="reviews-list-box" style="display:flex;flex-direction:row;gap:14px;width:max-content;animation:wplReviewScroll 28s linear infinite;"></div></div><style>@keyframes wplReviewScroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}#reviews-list-box:hover{animation-play-state:paused}#reviews-list-box>*{flex:0 0 300px}</style>
 
                     <!-- Submit Review Form -->
                     <div class="card card-tint">
@@ -2987,7 +2987,7 @@
                     '<p style="margin:0;font-size:13px;color:#334155;">"' + escapeHtml(r.comment) + '"</p>' +
                     '</div>';
             }
-            box.innerHTML = html;
+            box.innerHTML = html + html;
         }
 
         window.handleAdminGalleryUpload = function (event) {
