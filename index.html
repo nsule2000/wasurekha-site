@@ -2615,6 +2615,10 @@
             if (byId('active-page-indicator')) {
                 byId('active-page-indicator').textContent = 'Current Page: ' + PAGE_LABELS[target];
             }
+            if (target === 'quiz-sec') {
+                var qb = byId('quiz-box');
+                if (qb && !qb.innerHTML.trim() && typeof renderQuizStart === 'function') renderQuizStart();
+            }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
@@ -4104,6 +4108,7 @@
 
             renderRateMatrix();
             renderGallery();
+            try { renderQuizStart(); } catch (e) {}
             var dNow = new Date();
             var curMonthYear = dNow.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }).toUpperCase();
             if (byId('live-month-lbl')) byId('live-month-lbl').textContent = curMonthYear;
