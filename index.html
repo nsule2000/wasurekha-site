@@ -3264,7 +3264,9 @@
                 if (quizState.answers[i] === QUIZ_QUESTIONS[i].ans) score++;
             }
             var passed = quizState._certOnly ? true : score >= 20;
-            quizState.partnerId = passed ? partnerIdForMobile(quizState.mobile) : '';
+            if (!quizState._certOnly || !quizState.partnerId) {
+                quizState.partnerId = passed ? partnerIdForMobile(quizState.mobile) : '';
+            }
             if (passed && !quizState._idConfirmed) {
                 // Partner ID Sheet mein pakki karo, taaki registration
                 // mein yahi ID mile (dusre device par bhi)
@@ -3276,7 +3278,9 @@
                         type: 'reservePartnerId',
                         name: quizState.name,
                         city: quizState.city,
-                        mobile: quizState.mobile
+                        mobile: quizState.mobile,
+                        score: score,
+                        total: QUIZ_QUESTIONS.length
                     })
                 }).then(function (res) { return res.json(); })
                   .then(function (out) {
@@ -3363,9 +3367,10 @@
             } catch (e) {}
         }
 
-        // Jo pehle test pass kar chuke hain, woh bina test diye
-        // apna certificate yahan se download kar sakte hain.
-        // Partner ID mobile number se judi hai, isliye wahi purani ID milti hai.
+        // Jo pehle test pass kar chuke hain, woh apna certificate
+        // yahan se download kar sakte hain — lekin pehle Sheet se
+        // check hoga ki is mobile number ne sach mein test pass
+        // kiya hai. Bina pass kiye certificate nahi milega.
         window.getMyCertificate = function () {
             var nameEl = byId('quiz-name');
             var mobileEl = byId('quiz-mobile');
@@ -3376,12 +3381,27 @@
             if (!quizState.name) { showToast('Pehle apna naam likho'); if (nameEl) nameEl.focus(); return; }
             if (quizState.mobile.length !== 10) { showToast('Sahi 10 digit mobile number likho'); if (mobileEl) mobileEl.focus(); return; }
             if (!quizState.city) { showToast('Apni city likho'); if (cityEl) cityEl.focus(); return; }
-            quizState._certOnly = true;
-            quizState._idConfirmed = false;
-            quizState.answers = [];
-            renderQuizResult();
-            var box = byId('quiz-box');
-            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showToast('Check kar rahe hain...');
+            fetch(PORTAL_SHEET_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ type: 'checkCertificate', mobile: quizState.mobile })
+            }).then(function (res) { return res.json(); })
+              .then(function (out) {
+                  if (out && out.ok && out.passed) {
+                      quizState._certOnly = true;
+                      quizState._idConfirmed = true;
+                      if (out.code) quizState.partnerId = out.code;
+                      quizState.answers = [];
+                      renderQuizResult();
+                      var box = byId('quiz-box');
+                      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  } else {
+                      showToast('Is mobile number se test pass nahi hua hai. Pehle test do, pass hone par hi certificate milega.');
+                  }
+              }).catch(function () {
+                  showToast('Check nahi ho paya. Internet check karke phir try karo.');
+              });
         };
 
         window.renderQuizStart = function () {
@@ -3400,7 +3420,7 @@
                 '<button type="button" class="btn btn-primary" style="width:100%;" onclick="startQuiz()">🎓 Test Shuru Karo</button>' +
                 '<div style="margin-top:22px;padding-top:18px;border-top:2px dashed #E2E8F0;">' +
                 '<h4 style="margin:0 0 6px;font-size:16px;font-weight:800;color:#0F172A;">🏆 Test pehle pass kar chuke ho?</h4>' +
-                '<p style="margin:0 0 12px;color:#475569;font-size:14px;line-height:1.6;">Apna naam, mobile number aur city upar bharo, phir ye button dabao — bina test diye aapka certificate download ho jayega. Partner ID wahi milegi jo pehle mili thi.</p>' +
+                '<p style="margin:0 0 12px;color:#475569;font-size:14px;line-height:1.6;">Apna naam, wahi mobile number jisse test diya tha, aur city upar bharo, phir ye button dabao. Certificate sirf unhi ko milega jinhone test pass kiya hai — Partner ID wahi milegi jo pehle mili thi.</p>' +
                 '<button type="button" class="btn btn-accent" style="width:100%;" onclick="getMyCertificate()">⬇️ Mera Certificate Download Karo</button></div>';
         };
 
