@@ -215,7 +215,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-28-dsa-lead'
+  APP_VERSION: '2026-12-28-pwd-fix'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2977,19 +2977,19 @@ function renderStaff() {
   if (!isAdmin()) return '<div class="empty">Staff Management is visible to the MD only.</div>';
   var html = '<div class="row between"><h2>Staff Management</h2>' +
     '<button class="btn" onclick="openStaffForm()">+ Staff Add</button></div>' +
-    '<p class="muted">Chhah department: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases.</p>';
+    '<p class="muted">Six departments: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases.</p>';
   if (!state.db.staff.length) return html + '<div class="empty">No staff yet.</div>';
   return html + state.db.staff.map(function (s) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(s.name) + '</b> ' +
       '<span class="badge navy">' + esc(normalizeDept(s.dept) || 'No department') + '</span> ' +
-      (s.active === false ? '<span class="badge red">Band</span>' : '<span class="badge">Chalu</span>') +
-      (s.mustChangePassword ? ' <span class="badge amber">Pehla password badalna pending</span>' : '') +
+      (s.active === false ? '<span class="badge red">Inactive</span>' : '<span class="badge">Active</span>') +
+      (s.mustChangePassword ? ' <span class="badge amber">First password change pending</span>' : '') +
       '<div class="muted small">ID: ' + esc(s.id) + (s.mobile ? ' • ' + esc(s.mobile) : '') + '</div></div>' +
       '<div class="row">' + waBtn(s.mobile) +
       '<button class="btn small secondary" onclick="openStaffForm(\'' + escJs(s.id) + '\')">Edit</button>' +
       '<button class="btn small secondary" onclick="openPasswordForm(\'staff\',\'' + escJs(s.id) + '\')">Change Password</button>' +
       '<button class="btn small warn" onclick="toggleStaffActive(\'' + escJs(s.id) + '\')">' +
-        (s.active === false ? 'Chalu ' : 'Close') + '</button>' +
+        (s.active === false ? 'Activate' : 'Close') + '</button>' +
       '<button class="btn small danger" onclick="confirmDelete(\'Staff: ' + escJs(s.name) + '\',\'deleteStaff\',\'' + escJs(s.id) + '\')">Delete</button>' +
       '</div></div></div>';
   }).join('');
@@ -3061,7 +3061,7 @@ function renderDsa() {
     var disbursed = myCases.filter(function (c) { return disbAmount(c) > 0; });
     return '<div class="list-item"><div class="row between"><div><b>' + esc(p.businessName) + '</b> ' +
       '<span class="badge ' + (p.status === 'Suspended' ? 'red' : '') + '">' + esc(p.status || 'Approved') + '</span>' +
-      (p.mustChangePassword ? ' <span class="badge amber">Pehla password badalna pending</span>' : '') +
+      (p.mustChangePassword ? ' <span class="badge amber">First password change pending</span>' : '') +
       '<div class="muted small">Partner ID: ' + esc(p.code) + (p.city ? ' • ' + esc(p.city) : '') +
       (p.mobile ? ' • ' + esc(p.mobile) : '') + (p.gst ? ' • ' + esc(p.gst) : '') +
       ' • Case: ' + myCases.length + ' (Disbursed ' + disbursed.length + ')</div></div>' +
@@ -3069,7 +3069,7 @@ function renderDsa() {
       '<button class="btn small secondary" onclick="openPartnerForm(\'' + escJs(p.code) + '\')">Edit</button>' +
       '<button class="btn small secondary" onclick="openPasswordForm(\'partner\',\'' + escJs(p.code) + '\')">Change Password</button>' +
       '<button class="btn small warn" onclick="togglePartnerActive(\'' + escJs(p.code) + '\')">' +
-        (p.status === 'Suspended' ? 'Chalu ' : 'Close') + '</button>' +
+        (p.status === 'Suspended' ? 'Activate' : 'Close') + '</button>' +
       '<button class="btn small danger" onclick="confirmDelete(\'DSA: ' + escJs(p.businessName) + '\',\'deletePartner\',\'' + escJs(p.code) + '\')">Delete</button>' +
       '</div></div></div>';
   }).join('');
