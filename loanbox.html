@@ -5,6 +5,25 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wasurekha LoanBox</title>
+<meta name="theme-color" content="#12284b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LoanBox">
+<style>
+#pwa-install-btn{position:fixed;right:14px;bottom:16px;z-index:60;display:none;background:var(--green);color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 6px 18px rgba(18,40,75,.35);animation:pwaPulse 2.4s infinite}
+@keyframes pwaPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@media (prefers-reduced-motion:reduce){#pwa-install-btn{animation:none}}
+#pwa-ios-modal{position:fixed;inset:0;z-index:70;display:none;background:rgba(10,20,40,.55);align-items:flex-end;justify-content:center}
+#pwa-ios-modal .sheet{background:#fff;border-radius:18px 18px 0 0;padding:20px;max-width:480px;width:100%;text-align:center}
+#pwa-ios-modal h3{margin:0 0 8px;color:var(--navy)}
+#pwa-ios-modal p{margin:6px 0;color:#334155;font-size:14.5px;line-height:1.5}
+#pwa-offline{position:fixed;top:0;left:0;right:0;z-index:80;display:none;background:#7a1f2b;color:#fff;text-align:center;padding:8px;font-weight:700;font-size:13.5px}
+</style>
+
 <meta name="robots" content="noindex,nofollow">
 <style>
 :root{--navy:#12284b;--navy2:#1b3a66;--green:#0b7a55;--green2:#e7f5ef;--maroon:#7a1f2b;--saffron:#e8890c;--bg:#f4f6f9;--card:#fff;--text:#17233b;--muted:#64748b;--line:#e2e8f0;--red:#c62828;--amber:#b45309;--radius:16px}
@@ -3336,6 +3355,41 @@ setLoginRole('staff');
 checkVersionOnLoad();
 restoreSession();
 
+</script>
+<div id="pwa-offline">No internet — LoanBox data will load when connection returns.</div>
+<button id="pwa-install-btn" type="button">&#11015; Install App</button>
+<div id="pwa-ios-modal" role="dialog" aria-modal="true" aria-label="Install LoanBox on iPhone">
+  <div class="sheet">
+    <h3>Install LoanBox App</h3>
+    <p>1. Neeche <b>Share</b> button dabayein (box se teer wala nishaan).</p>
+    <p>2. <b>Add to Home Screen</b> chunein.</p>
+    <p>3. <b>Add</b> dabayein — LoanBox icon home screen par aa jayega.</p>
+    <button class="btn" type="button" onclick="document.getElementById('pwa-ios-modal').style.display='none'">Samajh gaya</button>
+  </div>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById('pwa-install-btn');
+  var installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
+  var deferred=null;
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); deferred=e;
+    if (!installed) btn.style.display='block';
+  });
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  var isSafari=/safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
+  if (isIOS && isSafari && !installed) btn.style.display='block';
+  btn.addEventListener('click', function(){
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function(){ deferred=null; btn.style.display='none'; }); }
+    else if (isIOS) { document.getElementById('pwa-ios-modal').style.display='flex'; }
+  });
+  window.addEventListener('appinstalled', function(){ btn.style.display='none'; });
+  function net(){ document.getElementById('pwa-offline').style.display = navigator.onLine ? 'none' : 'block'; }
+  window.addEventListener('online',net); window.addEventListener('offline',net); net();
+})();
 </script>
 </body>
 </html>

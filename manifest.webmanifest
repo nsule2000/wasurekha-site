@@ -1,0 +1,32 @@
+{
+  "name": "Wasurekha LoanBox",
+  "short_name": "LoanBox",
+  "description": "Wasurekha Property & Loans \u2014 LoanBox staff app",
+  "start_url": "loanbox.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12284b",
+  "theme_color": "#12284b",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
