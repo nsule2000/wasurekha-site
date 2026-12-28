@@ -215,7 +215,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-28-fix3'
+  APP_VERSION: '2026-12-28-dsa-lead'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -571,6 +571,10 @@ function visibleLeads() {
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
       return leadDept(l) === u.dept || String(l.assignedStaffId || '') === String(u.id) ||
+             String(l.createdById || '') === String(u.id);
+    }
+    if (u.role === 'partner') {
+      return String(l.partnerCode || '') === String(u.id) ||
              String(l.createdById || '') === String(u.id);
     }
     return false;
@@ -1176,7 +1180,7 @@ function navItems() {
   var items = [
     ['dashboard', 'Dashboard'], ['reminder', 'Today’s Work']
   ];
-  if (!isPartner()) items.push(['leads', 'Leads']);
+  items.push(['leads', 'Leads']);
   items.push(['cases', 'Cases'], ['documents', 'Documents'], ['disbursement', 'Disbursement'],
              ['pdd', 'PDD / OTC'], ['dpd', 'DPD / Collection']);
   if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid']);
@@ -1290,7 +1294,6 @@ function dashGoCases(stage, month) {
   showSection('cases');
 }
 function dashGo(section) {
-  if (section === 'leads' && isPartner()) section = 'cases';
   if (section === 'payout' && !isAdmin()) { dashGoCases('Payout'); return; }
   showSection(section);
 }
@@ -1430,7 +1433,7 @@ function renderDashboard() {
     '<div class="card"><h3>Product-wise Case</h3>' + barRows(s.byProduct, 'product') + '</div></div>';
   if (!visibleCases().length && !visibleLeads().length) {
     html += '<div class="empty" style="margin-top:12px">No cases or leads yet. ' +
-      (isPartner() ? 'Your cases will appear here once punched by the MD/staff.' : 'Start from Leads or Cases.') + '</div>';
+      (isPartner() ? 'Tap Leads, then Create Lead to add your first lead. Your cases will appear here once punched by the MD/staff.' : 'Start from Leads or Cases.') + '</div>';
   }
   return html;
 }
@@ -1516,10 +1519,10 @@ function renderLeads() {
     }
     return true;
   });
-  var html = '<div class="row between"><h2>Lead Management</h2>' +
-    '<button class="btn" onclick="openLeadForm()">+ New Lead</button></div>';
+  var html = '<div class="row between"><h2>' + (isPartner() ? 'My Leads' : 'Lead Management') + '</h2>' +
+    '<button class="btn" onclick="openLeadForm()">Create Lead</button></div>';
   html += '<div class="subtabs">' +
-    '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">All Leads (' + all.length + ')</button>' +
+    '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">' + (isPartner() ? 'My Leads' : 'All Leads') + ' (' + all.length + ')</button>' +
     '<button class="' + (state.leadView === 'mine' ? 'active' : '') + '" onclick="state.leadView=\'mine\';renderSection()">Added by Me (' + myDaliLeads().length + ')</button></div>';
   html += '<div class="filters">' +
     '<div><label>Search (name/mobile)</label><input id="lead-search" value="' + esc(f.leadQ) + '" oninput="debouncedSearchRender(\'leadQ\',this.value,\'lead-search\')"></div>' +
@@ -1532,7 +1535,8 @@ function renderLeads() {
         return '<option' + (f.leadDept === s ? ' selected' : '') + '>' + esc(s) + '</option>';
       }).join('') + '</select></div>' : '') +
     '</div>';
-  if (!list.length) return html + '<div class="empty">No leads found.</div>';
+  if (!list.length) return html + '<div class="empty">' +
+    (isPartner() ? 'No leads yet. Tap Create Lead to add your first lead.' : 'No leads found.') + '</div>';
   html += list.map(leadCard).join('');
   return html;
 }
@@ -1549,6 +1553,7 @@ function leadCard(l) {
     '<span class="badge ' + (l.status === 'New' ? 'amber' : '') + '">' + esc(l.status || 'New') + '</span>' +
     '<div class="muted small">' + esc(l.product || '') + ' • ' + esc(l.phone || '') +
     (l.city ? ' • ' + esc(l.city) : '') + ' • ' + esc(l.date || '') +
+    (l.amount ? ' • ' + esc(fmtRs(l.amount)) : '') +
     (l.source ? ' • ' + esc(l.source) : '') +
     (l.createdByName ? ' • Added by: ' + esc(l.createdByName) : '') + '</div>' +
     (l.note ? '<div class="small">' + esc(l.note) + '</div>' : '') + '</div>' +
@@ -1556,9 +1561,9 @@ function leadCard(l) {
     '<div class="lead-actions">' +
     '<select style="width:auto" onchange="updateLeadStatus(\'' + escJs(l.id) + '\',this.value)">' +
       LEAD_STATUSES.map(function (s) { return '<option' + (l.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
-    '<select style="width:auto" onchange="assignLead(\'' + escJs(l.id) + '\',this.value)">' + staffOpts + '</select>' +
+    (isPartner() ? '' : '<select style="width:auto" onchange="assignLead(\'' + escJs(l.id) + '\',this.value)">' + staffOpts + '</select>') +
     '<input type="date" style="width:auto" value="' + esc(l.followUpDate || '') + '" onchange="updateLeadFollowup(\'' + escJs(l.id) + '\',this.value)">' +
-    iconBtn('punch', 'Punch Case', "convertLeadToCase('" + escJs(l.id) + "')") +
+    (isPartner() ? '' : iconBtn('punch', 'Punch Case', "convertLeadToCase('" + escJs(l.id) + "')")) +
     iconBtn('edit', 'Edit Lead', "openLeadForm('" + escJs(l.id) + "')") +
     iconBtn('del', 'Delete Lead', "confirmDelete('Lead','deleteLead','" + escJs(l.id) + "')") +
     '</div></div>';
@@ -1603,18 +1608,19 @@ function leadRoutingText() {
 }
 function openLeadForm(id) {
   var l = id ? findLead(id) : null;
-  openModal(modalHead(l ? 'Edit Lead' : 'New Lead') +
+  openModal(modalHead(l ? 'Edit Lead' : 'Create Lead') +
     '<div class="form-grid">' +
     fld('lf-name', 'Customer name *', l ? l.name : '') +
     fld('lf-phone', 'Mobile number *', l ? l.phone : '', 'tel') +
     sel('lf-product', 'Product', PRODUCTS, l ? l.product : PRODUCTS[0]) +
+    fld('lf-amount', 'Loan amount (Rs.)', l ? l.amount : '', 'number') +
     fld('lf-city', 'City', l ? l.city : 'Amravati') +
     sel('lf-target', 'Send lead to', [['auto', 'Auto — to the product department'], ['Back Office', 'To Back Office']],
         l && leadDept(l) === 'Back Office' ? 'Back Office' : 'auto') +
     fld('lf-follow', 'Follow-up date', l ? l.followUpDate : '', 'date') +
-    txt('lf-note', 'Note', l ? l.note : '', true) +
+    txt('lf-note', 'Remarks', l ? l.note : '', true) +
     '</div><div id="lf-routing" class="note-box"></div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveLeadForm(\'' + escJs(id || '') + '\')">Save</button>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveLeadForm(\'' + escJs(id || '') + '\')">' + (l ? 'Save Changes' : 'Create Lead') + '</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
   $('lf-product').addEventListener('change', leadRoutingText);
   $('lf-target').addEventListener('change', leadRoutingText);
@@ -1632,11 +1638,17 @@ async function saveLeadForm(id) {
   var l = id ? findLead(id) : null;
   if (!l) {
     l = { id: 'LEAD-' + Date.now(), date: todayIso(), status: 'New', assignedStaffId: '',
-          source: isPartner() ? 'DSA' : 'LoanBox', version: 0,
+          source: isPartner() ? 'DSA: ' + state.user.name + ' (' + state.user.id + ')' : 'LoanBox', version: 0,
+          partnerCode: isPartner() ? state.user.id : '', partnerName: isPartner() ? state.user.name : '',
           createdById: state.user.id, createdByName: state.user.name };
     state.db.leads.unshift(l);
   }
   l.name = name; l.phone = phone; l.product = product; l.city = val('lf-city');
+  l.amount = Number(val('lf-amount')) || 0;
+  if (isPartner()) {
+    l.partnerCode = state.user.id; l.partnerName = state.user.name;
+    l.source = 'DSA: ' + state.user.name + ' (' + state.user.id + ')';
+  }
   l.dept = dept; l.followUpDate = val('lf-follow'); l.note = val('lf-note');
   closeModal();
   await saveLead(l, id ? 'Lead badli' : 'Nayi lead dali', name + ' • ' + product + ' -> ' + dept);
@@ -1766,7 +1778,7 @@ function openCaseForm(id, asDraft, fromLead) {
     fld('cf-phone', 'Mobile number', c ? c.phone : lead ? lead.phone : '', 'tel') +
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
-    fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : '', 'number') +
+    fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : lead ? lead.amount : '', 'number') +
     sel('cf-stage', 'Stage', ALL_STAGES, c ? canonicalStage(c.stage) : 'Lead') +
     sel('cf-dept', 'Department', [['', 'No department']].concat(DEPARTMENTS), dept) +
     sel('cf-staff', 'Assigned Staff', [['', 'Not assigned']].concat(state.db.staff
@@ -1774,7 +1786,7 @@ function openCaseForm(id, asDraft, fromLead) {
       .map(function (s) { return [s.id, s.name + ' (' + (normalizeDept(s.dept) || '—') + ')']; })),
       c ? c.assignedStaffId : isStaff() ? state.user.id : '') +
     sel('cf-partner', 'DSA Partner (agar ho)', [['', 'None']].concat(state.db.partners
-      .map(function (p) { return [p.code, p.businessName + ' (' + p.code + ')']; })), c ? c.partnerCode : '') +
+      .map(function (p) { return [p.code, p.businessName + ' (' + p.code + ')']; })), c ? c.partnerCode : lead ? lead.partnerCode : '') +
     fld('cf-city', 'City', c ? c.city : lead ? lead.city : 'Amravati') +
     fld('cf-lan', 'Bank LAN / Application No.', c ? c.lan : '') +
     fld('cf-follow', 'Follow-up date', c ? c.followUpDate : '', 'date') +
