@@ -36,6 +36,11 @@ h2{margin:4px 0 12px;color:var(--navy);font-size:21px}h3{margin:0 0 10px;color:v
 .grid{display:grid;gap:12px}.grid.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--green);border-radius:14px;padding:13px}
 .stat .num{font-size:23px;font-weight:900;color:var(--navy);line-height:1.15}.stat .lbl{font-size:12.5px;color:var(--muted);font-weight:700;margin-top:3px}
+.stat.clickable,.bar-row.clickable{cursor:pointer}
+.stat.clickable:hover,.stat.clickable:focus-visible{transform:translateY(-3px);box-shadow:0 10px 26px rgba(18,40,75,.14);outline:none}
+.stat.clickable:active{transform:translateY(-1px) scale(.99)}
+.bar-row.clickable{border-radius:8px;padding:3px 6px;margin:4px -6px;transition:background .15s ease,transform .15s ease}
+.bar-row.clickable:hover,.bar-row.clickable:focus-visible{background:#eef6f1;transform:translateX(2px);outline:none}
 .stat.saffron{border-top-color:var(--saffron)}.stat.maroon{border-top-color:var(--maroon)}.stat.navy{border-top-color:var(--navy)}.stat.red{border-top-color:var(--red)}
 .two{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
 table{width:100%;border-collapse:collapse;font-size:13.5px}th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em;padding:7px 6px;border-bottom:2px solid var(--line)}
@@ -465,7 +470,7 @@ var state = {
   mustChangePassword: false, pendingPasswordChange: null,
   db: { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null },
   caseView: 'pipeline', leadView: 'all', dashMonth: '', lastActivity: Date.now(), idleWarned: false,
-  filters: { leadQ: '', leadStatus: 'All', leadDept: 'All', caseQ: '', caseProduct: 'All', caseBank: 'All',
+  filters: { leadQ: '', leadStatus: 'All', leadDept: 'All', caseQ: '', caseProduct: 'All', caseBank: 'All', caseDept: 'All', caseStages: null,
              caseStaff: 'All', caseStage: 'All', caseFrom: '', caseTo: '', dashDept: 'All',
              loginFrom: '', loginTo: '', reportMonth: '', perfMonth: '', invoiceMonth: '' }
 };
@@ -1241,15 +1246,55 @@ function confirmDelete(what, fnName, id, extra) {
     if (typeof fn === 'function') fn(id, extra);
   }
 }
-function statCard(num, label, cls) {
-  return '<div class="stat ' + (cls || '') + '"><div class="num">' + esc(num) + '</div><div class="lbl">' + esc(label) + '</div></div>';
+function statCard(num, label, cls, go) {
+  var click = go ? ' clickable" role="button" tabindex="0" title="' + esc(go.title || 'Open') +
+    '" onclick="' + go.onclick + '" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();' + go.onclick + '}' : '';
+  return '<div class="stat ' + (cls || '') + click + '"><div class="num">' + esc(num) +
+    '</div><div class="lbl">' + esc(label) + '</div></div>';
 }
-function barRows(obj) {
+/* Dashboard card click: section kholo, jahan ho sake filter lagakar */
+function dashResetCaseFilters() {
+  var f = state.filters;
+  f.caseQ = ''; f.caseProduct = 'All'; f.caseBank = 'All'; f.caseStaff = 'All';
+  f.caseStage = 'All'; f.caseStages = null; f.caseDept = 'All'; f.caseFrom = ''; f.caseTo = '';
+}
+function dashGoCases(stage, month) {
+  dashResetCaseFilters();
+  if (stage === 'InProcess') state.filters.caseStages = ['Lead', 'Documents', 'Bank Login'];
+  else if (stage && stage !== 'All') state.filters.caseStage = stage;
+  if (month) {
+    state.filters.caseFrom = month + '-01';
+    var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
+    state.filters.caseTo = month + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
+  }
+  state.caseView = 'pipeline';
+  showSection('cases');
+}
+function dashGo(section) {
+  if (section === 'leads' && isPartner()) section = 'cases';
+  if (section === 'payout' && !isAdmin()) { dashGoCases('Payout'); return; }
+  showSection(section);
+}
+function dashBar(kind, value) {
+  dashResetCaseFilters();
+  if (kind === 'bank') state.filters.caseBank = value;
+  else if (kind === 'product') state.filters.caseProduct = value;
+  else if (kind === 'dept') state.filters.caseDept = value;
+  else if (kind === 'staff') {
+    var st = state.db.staff.filter(function (x) { return x.name === value; })[0];
+    if (st) state.filters.caseStaff = String(st.id);
+  }
+  state.caseView = 'pipeline';
+  showSection('cases');
+}
+function barRows(obj, kind) {
   var keys = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; });
   if (!keys.length) return '<div class="muted">No data yet.</div>';
   var max = Math.max.apply(null, keys.map(function (k) { return obj[k]; })) || 1;
   return keys.map(function (k) {
-    return '<div class="bar-row"><span>' + esc(k || '—') + '</span><span class="bar"><i style="width:' +
+    var click = kind ? ' clickable" role="button" tabindex="0" title="Open cases: ' + esc(k) +
+      '" onclick="dashBar(\'' + kind + '\',\'' + escJs(k) + '\')" onkeydown="if(event.key===\'Enter\'){dashBar(\'' + kind + '\',\'' + escJs(k) + '\')}' : '';
+    return '<div class="bar-row' + click + '"><span>' + esc(k || '—') + '</span><span class="bar"><i style="width:' +
       Math.round(obj[k] / max * 100) + '%"></i></span><b>' + obj[k] + '</b></div>';
   }).join('');
 }
@@ -1330,26 +1375,40 @@ function renderDashboard() {
         return '<option value="' + esc(d) + '"' + (deptFilter === d ? ' selected' : '') + '>' + (d === 'All' ? 'All Departments' : esc(d)) + '</option>';
       }).join('') + '</select>' : '') +
     '</div></div>';
+  var goCases = function (stage, title) {
+    return { onclick: "dashGoCases('" + stage + "','" + ym + "')", title: title };
+  };
+  var goSec = function (section, title) {
+    return { onclick: "dashGo('" + section + "')", title: title };
+  };
   html += '<div class="grid cards">' +
-    statCard(s.totalCases, 'Total cases this month', 'navy') +
-    statCard(s.inProcess, 'In-Process case', 'saffron') +
-    statCard(s.sanctionedCount, 'Sanctioned (' + fmtRsShort(s.sanctionedAmt) + ')') +
-    statCard(s.disbursedCount, 'Disbursed (' + fmtRsShort(s.disbursedAmt) + ')') +
-    statCard(s.rejected, 'Rejected', 'maroon') +
-    statCard(s.newLeads, 'New leads this month', 'navy') +
-    statCard(s.followToday, 'Today’s follow-ups', 'saffron') +
-    statCard(s.pddPending, 'PDD pending (' + s.pddOverdue + ' overdue)', s.pddOverdue ? 'red' : '') +
-    statCard(s.otcPending, 'OTC pending', 'saffron') +
-    statCard(s.dpdCount, 'DPD cases (overdue EMI)', s.dpdCount ? 'red' : '') +
-    (isAdmin() ? statCard(s.payoutPending, 'Payout pending (' + fmtRsShort(s.payoutPendingAmt) + ')', 'maroon') : '') +
+    statCard(s.totalCases, 'Total cases this month', 'navy', goCases('All', 'Open all cases this month')) +
+    statCard(s.inProcess, 'In-Process case', 'saffron', goCases('InProcess', 'Open in-process cases')) +
+    statCard(s.sanctionedCount, 'Sanctioned (' + fmtRsShort(s.sanctionedAmt) + ')', '', { onclick: "dashGoCases('Sanction')", title: 'Open sanctioned cases' }) +
+    statCard(s.disbursedCount, 'Disbursed (' + fmtRsShort(s.disbursedAmt) + ')', '', { onclick: "dashGoCases('Disbursement')", title: 'Open disbursed cases' }) +
+    statCard(s.rejected, 'Rejected', 'maroon', goCases('Rejected', 'Open rejected cases')) +
+    statCard(s.newLeads, 'New leads this month', 'navy', goSec('leads', 'Open leads')) +
+    statCard(s.followToday, 'Today’s follow-ups', 'saffron', goSec('reminder', "Open today's work")) +
+    statCard(s.pddPending, 'PDD pending (' + s.pddOverdue + ' overdue)', s.pddOverdue ? 'red' : '', goSec('pdd', 'Open PDD / OTC')) +
+    statCard(s.otcPending, 'OTC pending', 'saffron', goSec('pdd', 'Open PDD / OTC')) +
+    statCard(s.dpdCount, 'DPD cases (overdue EMI)', s.dpdCount ? 'red' : '', goSec('dpd', 'Open DPD / Collection')) +
+    (isAdmin() ? statCard(s.payoutPending, 'Payout pending (' + fmtRsShort(s.payoutPendingAmt) + ')', 'maroon', goSec('payout', 'Open Payout / Khata')) : '') +
     '</div>';
+  var pipeGo = {
+    'Lead': goSec('leads', 'Open leads'),
+    'Documents': goSec('documents', 'Open documents'),
+    'Bank Login': { onclick: "dashGoCases('Bank Login')", title: 'Open bank login cases' },
+    'Sanction': { onclick: "dashGoCases('Sanction')", title: 'Open sanction cases' },
+    'Disbursement': goSec('disbursement', 'Open disbursement'),
+    'Payout': goSec('payout', 'Open Payout / Khata')
+  };
   html += '<div class="card" style="margin-top:12px"><h3>Case Pipeline (total)</h3><div class="grid cards">' +
-    STAGES.map(function (st, i) { return statCard(s.pipeline[i], st); }).join('') + '</div></div>';
+    STAGES.map(function (st, i) { return statCard(s.pipeline[i], st, '', pipeGo[st]); }).join('') + '</div></div>';
   html += '<div class="grid two" style="margin-top:12px">' +
-    '<div class="card"><h3>Bank-wise Case (is mahine)</h3>' + barRows(s.byBank) + '</div>' +
-    '<div class="card"><h3>Staff-wise Case (is mahine)</h3>' + barRows(s.byStaff) + '</div>' +
-    '<div class="card"><h3>Department-wise Case</h3>' + barRows(s.byDept) + '</div>' +
-    '<div class="card"><h3>Product-wise Case</h3>' + barRows(s.byProduct) + '</div></div>';
+    '<div class="card"><h3>Bank-wise Case (this month)</h3>' + barRows(s.byBank, 'bank') + '</div>' +
+    '<div class="card"><h3>Staff-wise Case (this month)</h3>' + barRows(s.byStaff, 'staff') + '</div>' +
+    '<div class="card"><h3>Department-wise Case</h3>' + barRows(s.byDept, 'dept') + '</div>' +
+    '<div class="card"><h3>Product-wise Case</h3>' + barRows(s.byProduct, 'product') + '</div></div>';
   if (!visibleCases().length && !visibleLeads().length) {
     html += '<div class="empty" style="margin-top:12px">No cases or leads yet. ' +
       (isPartner() ? 'Your cases will appear here once punched by the MD/staff.' : 'Start from Leads or Cases.') + '</div>';
@@ -1581,6 +1640,8 @@ function filteredCases() {
     if (f.caseBank !== 'All' && c.bank !== f.caseBank) return false;
     if (f.caseStaff !== 'All' && String(c.assignedStaffId || '') !== f.caseStaff) return false;
     if (f.caseStage !== 'All' && canonicalStage(c.stage) !== f.caseStage) return false;
+    if (f.caseStages && f.caseStages.indexOf(canonicalStage(c.stage)) === -1) return false;
+    if (f.caseDept && f.caseDept !== 'All' && caseDept(c) !== f.caseDept) return false;
     if (f.caseFrom && caseDate(c) < f.caseFrom) return false;
     if (f.caseTo && caseDate(c) > f.caseTo) return false;
     if (f.caseQ) {
@@ -1604,7 +1665,7 @@ function caseFiltersHtml() {
       state.db.staff.map(function (s) {
         return '<option value="' + esc(s.id) + '"' + (f.caseStaff === String(s.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') + '</select></div>' +
-    '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;renderSection()">' +
+    '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;state.filters.caseStages=null;renderSection()">' +
       ['All'].concat(ALL_STAGES).map(function (s) { return '<option' + (f.caseStage === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
     '<div><label>From date</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;renderSection()"></div>' +
     '<div><label>To date</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;renderSection()"></div>' +
