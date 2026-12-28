@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -87,6 +87,29 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .kv b{color:var(--muted);font-weight:700}
 @media print{.topbar,.nav,.bottom-nav,.save-bar,.no-print{display:none!important}.wrap{padding:0}}
 </style>
+
+<style>
+/* Sample2: animations + icon buttons + lead cards */
+@keyframes lbFadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes lbPop{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+#section-root>*{animation:lbFadeUp .28s ease both}
+.list-item,.stat,.card{animation:lbFadeUp .3s ease both;transition:transform .18s ease,box-shadow .18s ease}
+.list-item:hover,.stat:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(18,40,75,.10)}
+.btn,.nav button,.tabs button{transition:transform .12s ease,background .15s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(11,122,85,.25)}
+.btn:active,.nav button:active{transform:scale(.96)}
+.modal-bg.open .modal{animation:lbPop .22s ease both}
+.toast{animation:lbFadeUp .25s ease both}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;padding:0;flex:0 0 auto}
+.icon-btn svg{width:19px;height:19px;fill:currentColor;pointer-events:none}
+.icon-btn.wa{background:#25d366;color:#fff}.icon-btn.call{background:#eef2f7;color:var(--navy);border:1px solid var(--line)}
+.icon-btn.punch{background:var(--green);color:#fff}.icon-btn.edit{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.icon-btn.del{background:#fdecec;color:var(--red);border:1px solid #f5c6c6}
+.icon-btn:hover{transform:translateY(-1px) scale(1.05)}
+.lead-card{border-left:5px solid var(--green);border-radius:14px;background:#fff;padding:14px;margin:0 0 12px;box-shadow:0 2px 10px rgba(18,40,75,.06)}
+.lead-card .lead-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -110,32 +133,32 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
     </div>
     <form onsubmit="return handleLogin(event)">
       <label id="login-id-label" for="login-id">Staff ID</label>
-      <input id="login-id" autocomplete="username" placeholder="Apna ID likhein">
+      <input id="login-id" autocomplete="username" placeholder="Enter your ID">
       <label for="login-pwd">Password</label>
-      <input id="login-pwd" type="password" autocomplete="current-password" placeholder="Password likhein">
+      <input id="login-pwd" type="password" autocomplete="current-password" placeholder="Enter password">
       <div id="login-error" class="small" style="color:var(--red);font-weight:700;margin-top:9px;text-align:left"></div>
-      <button id="login-btn" class="btn" style="width:100%;margin-top:15px;padding:13px">Login Karein</button>
+      <button id="login-btn" class="btn" style="width:100%;margin-top:15px;padding:13px">Login</button>
     </form>
   </div>
 </main>
 
 <main id="password-change-view" class="login-wrap hidden">
   <div class="card login-card">
-    <h1>Naya Password Rakhein</h1>
-    <p id="password-change-note">Suraksha ke liye pehle login par password badalna zaroori hai. Naya password Sheet mein save hone ke baad hi LoanBox khulega.</p>
+    <h1>Set New Password</h1>
+    <p id="password-change-note">Suraksha ke liye pehle login par password badalna zaroori hai. LoanBox will open after the new password is saved.</p>
     <form onsubmit="return handleForcedPasswordChange(event)" style="text-align:left">
-      <label for="pwd-current">Abhi wala password</label>
-      <input id="pwd-current" type="password" autocomplete="current-password" placeholder="Abhi wala asthayi password likhein">
-      <label for="pwd-new-forced">Naya password (kam se kam 6 akshar)</label>
-      <input id="pwd-new-forced" type="password" autocomplete="new-password" placeholder="Apna naya password likhein">
-      <label for="pwd-confirm-forced">Naya password dobara likhein</label>
-      <input id="pwd-confirm-forced" type="password" autocomplete="new-password" placeholder="Wahi naya password phir likhein">
+      <label for="pwd-current">Current password</label>
+      <input id="pwd-current" type="password" autocomplete="current-password" placeholder="Enter the temporary password">
+      <label for="pwd-new-forced">New password (at least 6 characters)</label>
+      <input id="pwd-new-forced" type="password" autocomplete="new-password" placeholder="Enter your new password">
+      <label for="pwd-confirm-forced">Enter new password again</label>
+      <input id="pwd-confirm-forced" type="password" autocomplete="new-password" placeholder="Enter the same new password again">
       <div id="password-change-error" class="small" style="color:var(--red);font-weight:700;margin-top:9px"></div>
-      <button id="password-change-btn" class="btn" style="width:100%;margin-top:15px;padding:13px">Naya Password Save Karein</button>
-      <button type="button" class="btn secondary" style="width:100%;margin-top:9px;padding:12px" onclick="logout()">Logout Karein</button>
+      <button id="password-change-btn" class="btn" style="width:100%;margin-top:15px;padding:13px">Save New Password</button>
+      <button type="button" class="btn secondary" style="width:100%;margin-top:9px;padding:12px" onclick="logout()">Logout</button>
     </form>
   </div>
-  <p class="muted small" style="text-align:center;margin-top:14px">Naya password kisi ke saath share na karein.</p>
+  <p class="muted small" style="text-align:center;margin-top:14px">Do not share your new password with anyone.</p>
 </main>
 
 <main id="app-view" class="wrap hidden">
@@ -216,33 +239,47 @@ function leadDept(lead) {
 }
 function caseDept(c) { return c ? normalizeDept(c.dept) : ''; }
 function canonicalStage(s) {
-  s = String(s || 'Lead');
+  s = String(s || 'Lead').trim();
   if (ALL_STAGES.indexOf(s) !== -1) return s;
   var low = s.toLowerCase();
+  /* Order matters: an in-progress phrase such as "File at bank
+     login, disbursement pending" must stay at Bank Login, not
+     jump to Disbursement just because the word appears. */
   if (low.indexOf('reject') !== -1) return 'Rejected';
-  if (low.indexOf('payout') !== -1) return 'Payout';
-  if (low.indexOf('disburs') !== -1) return 'Disbursement';
+  if (low.indexOf('bank') !== -1 || low.indexOf('login') !== -1 || low.indexOf('credit') !== -1 ||
+      low.indexOf('file station') !== -1 || low.indexOf('in process') !== -1 || low.indexOf('processing') !== -1) return 'Bank Login';
+  if (low.indexOf('document') !== -1 || low.indexOf('valuation') !== -1 || low.indexOf('kyc') !== -1 ||
+      /(^|[^a-z])pd([^a-z]|$)/.test(low)) return 'Documents';
+  if (low.indexOf('payout') !== -1 && low.indexOf('pending') === -1) return 'Payout';
+  if (low.indexOf('disburs') !== -1 && low.indexOf('pending') === -1 && low.indexOf('await') === -1) return 'Disbursement';
   if (low.indexOf('sanction') !== -1) return 'Sanction';
-  if (low.indexOf('bank') !== -1 || low.indexOf('login') !== -1 || low.indexOf('credit') !== -1) return 'Bank Login';
-  if (low.indexOf('document') !== -1 || low.indexOf('valuation') !== -1 || low.indexOf('pd') !== -1 || low.indexOf('kyc') !== -1) return 'Documents';
   return 'Lead';
+}
+/* A case is only at Disbursement when money has actually been
+   disbursed: amount AND disbursement date both present. Saving
+   an expected/DO amount earlier must not move the stage. */
+function isActuallyDisbursed(c) {
+  var d = (c && c.disbursement) || {};
+  var amt = Number(d.disbursedAmount || (c && c.disbursedAmount) || 0);
+  var date = d.date || (c && c.disbursedDate) || '';
+  return amt > 0 && !!date;
 }
 function stageIndex(s) { return STAGES.indexOf(canonicalStage(s)); }
 
 /* Product-wise document checklist */
 function docChecklist(product) {
-  var base = ['Aadhaar Card', 'PAN Card', 'Photo', 'Bank Statement (6 mahine)', 'Address Proof'];
+  var base = ['Aadhaar Card', 'PAN Card', 'Photo', 'Bank Statement (6 months)', 'Address Proof'];
   var p = String(product || '').toLowerCase();
   if (p.indexOf('home') !== -1 || p.indexOf('lap') !== -1 || p.indexOf('property') !== -1) {
     return base.concat(['Income Proof / Salary Slip / ITR', 'Property Papers (Registry / Khata)', 'Property Tax Receipt', 'Sale Agreement / Allotment Letter']);
   }
   if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1 || p.indexOf('equipment') !== -1) {
-    return base.concat(['RC Book', 'Insurance Policy', 'Gaadi ki Photo', 'Seller KYC (Used Car ho to)', 'Income Proof']);
+    return base.concat(['RC Book', 'Insurance Policy', 'Vehicle Photo', 'Seller KYC (for used car)', 'Income Proof']);
   }
   if (p.indexOf('business') !== -1 || p.indexOf('msme') !== -1) {
-    return base.concat(['GST Certificate', 'ITR (2 saal)', 'Business Proof', 'Bank Statement (12 mahine)']);
+    return base.concat(['GST Certificate', 'ITR (2 years)', 'Business Proof', 'Bank Statement (12 months)']);
   }
-  return base.concat(['Salary Slip (3 mahine)', 'Form 16 / ITR', 'Employment Proof']);
+  return base.concat(['Salary Slip (3 months)', 'Form 16 / ITR', 'Employment Proof']);
 }
 function ensureDocuments(c) {
   if (!Array.isArray(c.documents) || !c.documents.length) {
@@ -259,12 +296,12 @@ function pendingDocs(c) {
 function pddChecklist(product) {
   var p = String(product || '').toLowerCase();
   if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1 || p.indexOf('equipment') !== -1) {
-    return ['RC Book (Hypothecation ke saath)', 'Insurance Policy', 'Invoice', 'Margin Money Receipt'];
+    return ['RC Book (with hypothecation)', 'Insurance Policy', 'Invoice', 'Margin Money Receipt'];
   }
   if (p.indexOf('home') !== -1 || p.indexOf('lap') !== -1 || p.indexOf('property') !== -1) {
     return ['Registration Papers', 'Insurance Policy', 'Margin Money Receipt', 'MODT / Agreement'];
   }
-  return ['Signed Agreement', 'Insurance (agar ho to)', 'Margin Money Receipt'];
+  return ['Signed Agreement', 'Insurance (if applicable)', 'Margin Money Receipt'];
 }
 function ensurePdd(c) {
   if (!c.pdd || typeof c.pdd !== 'object') c.pdd = { items: [], otcStatus: 'Pending', otcDate: '', note: '' };
@@ -445,13 +482,24 @@ function nowStamp() { return new Date().toLocaleString('en-IN', { day: '2-digit'
 function monthKey(iso) { return String(iso || '').slice(0, 7); }
 function toast(msg) { var t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(function () { t.style.display = 'none'; }, 3600); }
 function mobile10(p) { return String(p || '').replace(/[^0-9]/g, '').slice(-10); }
+
+var ICONS = {
+  wa: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2z"/></svg>',
+  call: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
+  punch: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM11 17v-3H8v-2h3V9h2v3h3v2h-3v3h-2z"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.3V21h3.7L17.9 9.8l-3.7-3.7L3 17.3zM20.7 7c.4-.4.4-1 0-1.4l-2.3-2.3c-.4-.4-1-.4-1.4 0l-1.8 1.8 3.7 3.7 1.8-1.8z"/></svg>',
+  del: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>'
+};
+function iconBtn(kind, label, onclick) {
+  return '<button type="button" class="btn icon-btn ' + kind + '" title="' + esc(label) + '" aria-label="' + esc(label) + '" onclick="' + onclick + '">' + ICONS[kind === 'wa' ? 'wa' : kind] + '</button>';
+}
 function waBtn(phone, text) {
   var m = mobile10(phone);
   if (m.length !== 10) return '';
   var url = 'https://wa.me/91' + m + (text ? '?text=' + encodeURIComponent(text) : '');
-  return '<a class="btn small" target="_blank" rel="noopener" href="' + url + '">WhatsApp</a>';
+  return '<a class="btn icon-btn wa" title="WhatsApp" aria-label="WhatsApp" target="_blank" rel="noopener" href="' + url + '">' + ICONS.wa + '</a>';
 }
-function callBtn(phone) { var m = mobile10(phone); return m.length === 10 ? '<a class="btn small secondary" href="tel:+91' + m + '">Call</a>' : ''; }
+function callBtn(phone) { var m = mobile10(phone); return m.length === 10 ? '<a class="btn icon-btn call" title="Call" aria-label="Call" href="tel:+91' + m + '">' + ICONS.call + '</a>' : ''; }
 function stageBadge(stage) {
   var cls = stage === 'Disbursement' || stage === 'Payout' ? '' : stage === 'Rejected' ? 'red' : stage === 'Sanction' ? 'navy' : 'amber';
   return '<span class="badge ' + cls + '">' + esc(stage) + '</span>';
@@ -511,8 +559,8 @@ function findLead(id) { return state.db.leads.filter(function (l) { return Strin
 
 /* ---------------- Save — SAB KUCH GOOGLE SHEET MEIN ----------------
    - Har badlav turant Sheet ko jata hai, sirf badla record.
-   - Save ho to hari patti "Sheet mein save ho gaya" samay ke saath.
-   - Fail ho to laal patti + "Dobara Koshish Karein"; badlav
+   - Save ho to hari patti "Saved" samay ke saath.
+   - Fail ho to laal patti + "Retry"; badlav
      queue mein rehta hai, internet aate hi dobara koshish.
    - Chupchaap fail kabhi nahi hota.                        */
 var saveQueue = [];
@@ -528,25 +576,25 @@ function refreshSaveStatus() {
   if (!state.user) { $('save-status').classList.add('hidden'); return; }
   if (state.mustChangePassword) {
     if (state.pendingPasswordChange && state.pendingPasswordChange.failed) {
-      setSaveStatus('err', '<span>⚠ Naya password Sheet mein save NAHI hua. Password badle bina LoanBox nahi khulega.</span>' +
-        '<button class="btn small warn" onclick="retryForcedPasswordChange()">Dobara Koshish Karein</button>');
+      setSaveStatus('err', '<span>⚠ New password could not be saved. LoanBox will not open until the password is changed.</span>' +
+        '<button class="btn small warn" onclick="retryForcedPasswordChange()">Retry</button>');
     } else {
-      setSaveStatus('busy', '<span>⚠ Pehle naya password rakhein — save hone ke baad hi LoanBox khulega.</span>');
+      setSaveStatus('busy', '<span>⚠ Please set a new password first — LoanBox will open after it is saved.</span>');
     }
     return;
   }
   if (saveInFlight && saveQueue.length) {
-    setSaveStatus('busy', '<span>Sheet mein save ho raha hai... (' + saveQueue.length + ' badlav)</span>');
+    setSaveStatus('busy', '<span>Saving... (' + saveQueue.length + ' badlav)</span>');
   } else if (saveQueue.length) {
-    setSaveStatus('err', '<span>⚠ Badlav Sheet mein save NAHI hua (' + esc(saveQueue[0].action) + '). ' +
-      saveQueue.length + ' badlav baki hai.</span>' +
-      '<button class="btn small warn" onclick="retrySaves()">Dobara Koshish Karein</button>');
+    setSaveStatus('err', '<span>⚠ Badlav Save failed (' + esc(saveQueue[0].action) + '). ' +
+      saveQueue.length + ' change(s) pending.</span>' +
+      '<button class="btn small warn" onclick="retrySaves()">Retry</button>');
   } else if (lastSavedAt) {
-    setSaveStatus('ok', '<span>✓ Sheet mein save ho gaya • Aakhri save: ' + esc(lastSavedAt) + '</span>' +
-      '<button class="btn small secondary" onclick="refreshData()">Taaza Data Laayein</button>');
+    setSaveStatus('ok', '<span>✓ Saved • Last saved: ' + esc(lastSavedAt) + '</span>' +
+      '<button class="btn small secondary" onclick="refreshData()">Refresh Data</button>');
   } else {
-    setSaveStatus('ok', '<span>✓ Sheet se juda hai — har badlav Sheet mein save hoga.</span>' +
-      '<button class="btn small secondary" onclick="refreshData()">Taaza Data Laayein</button>');
+    setSaveStatus('ok', '<span>✓ Connected — every change will be saved.</span>' +
+      '<button class="btn small secondary" onclick="refreshData()">Refresh Data</button>');
   }
 }
 function touchRecord(rec) {
@@ -584,7 +632,7 @@ function persist(changed, action, detail, waitForSave) {
   return Promise.resolve({ ok: true, queued: true });
 }
 async function retrySaves() {
-  toast('Sheet mein save karne ki dobara koshish ho rahi hai...');
+  toast('Retrying save...');
   await processSaveQueue();
   renderSection();
 }
@@ -592,7 +640,7 @@ function processSaveQueue() {
   if (saveInFlight) return saveProcessPromise; /* dobara entry nahi */
   if (!saveQueue.length) { refreshSaveStatus(); return Promise.resolve({ ok: true }); }
   saveInFlight = true;
-  setSaveStatus('busy', '<span>Sheet mein save ho raha hai...</span>');
+  setSaveStatus('busy', '<span>Saving...</span>');
   saveProcessPromise = (async function () {
     var lastOut = { ok: true };
     try {
@@ -626,7 +674,7 @@ function processSaveQueue() {
 window.addEventListener('beforeunload', function (e) {
   if (saveQueue.length) {
     e.preventDefault();
-    e.returnValue = 'Kuch badlav Sheet mein save ho rahe hain. Page band karne se woh kho sakte hain.';
+    e.returnValue = 'Some changes are still saving. Closing the page may lose them.';
   }
 });
 function handleConflicts(conflicts) {
@@ -643,7 +691,7 @@ function handleConflicts(conflicts) {
       if (String(coll[i][idField]) === String(cf.id)) { coll[i] = cf.fresh; break; }
     }
   });
-  toast('Kisi aur ne ye record pehle badal diya tha. Taaza data dikha raha hoon — apna badlav phir se karein. Purana badlav naye ko nahi kaata.');
+  toast('Someone else changed this record first. Showing the latest data — please make your change again.');
   renderSection();
 }
 async function postJson(payload) {
@@ -665,7 +713,7 @@ async function sendSaveJob(job) {
     var out = await res.json();
     if (out && out.ok) return out;
     if (out && out.error === 'session_expired') {
-      toast('Session khatm ho gaya — phir se login karein. Badlav Sheet mein save nahi hua hai.');
+      toast('Session expired — please login again. The change could not be saved.');
       logout(true);
       return out;
     }
@@ -674,13 +722,13 @@ async function sendSaveJob(job) {
       return out;
     }
     if (out && out.error === 'forbidden') {
-      toast('Is badlav ki ijazat aapke role ko nahi hai — Sheet mein save nahi hua.');
+      toast('Your role is not allowed to make this change — save failed.');
       /* Queue se job processSaveQueue hatata hai; yahan hatane se
          agla (bina bheja) job bhi ud jata tha. */
       return { ok: true, forbidden: true };
     }
     if (out && out.error === 'too_large') {
-      toast('Record bahut bada ho gaya hai — Sheet mein save nahi hua. MD ko batayein.');
+      toast('This record has become too large — save failed. Please inform the MD.');
       return { ok: true, tooLarge: true };
     }
     return out || { ok: false };
@@ -751,8 +799,10 @@ async function mergeWebsiteLeads() {
     if (state.user !== startUser) return 0;
     var byId = {};
     state.db.leads.forEach(function (l) { byId[l.id] = l; });
+    var deletedIds = {};
+    ((state.db.settings && state.db.settings.deletedLeadIds) || []).forEach(function (x) { deletedIds[x] = true; });
     leads.forEach(function (l) {
-      if (!l.id || byId[l.id]) return;
+      if (!l.id || byId[l.id] || deletedIds[l.id]) return;
       var rec = { id: l.id, name: l.name, phone: l.phone, product: l.product, dept: l.dept,
                   city: l.city, note: l.note, date: l.date, status: 'New',
                   assignedStaffId: '', followUpDate: '', source: 'Website', version: 0 };
@@ -783,28 +833,28 @@ async function handleLogin(ev) {
   var id = $('login-id').value.trim();
   var pwd = $('login-pwd').value;
   var err = $('login-error');
-  if (!id || !pwd) { err.textContent = 'ID aur password dono likhein.'; return false; }
+  if (!id || !pwd) { err.textContent = 'Please enter both ID and password.'; return false; }
   var lockMin = checkLock(role, id);
-  if (lockMin > 0) { err.textContent = 'Bahut baar galat password dala gaya. ' + lockMin + ' minute baad phir try karein.'; return false; }
-  $('login-btn').disabled = true; $('login-btn').textContent = 'Login ho raha hai...';
+  if (lockMin > 0) { err.textContent = 'Too many wrong password attempts. ' + lockMin + ' minute(s), then try again.'; return false; }
+  $('login-btn').disabled = true; $('login-btn').textContent = 'Logging in...';
   try {
     var hash = await hashPassword(pwd);
     if (!hash) throw new Error('browser');
     var out = await postJson({ type: 'loanboxLogin', role: role, id: id, passwordHash: hash });
     if (!out || !out.ok) {
       if (out && out.error === 'locked') {
-        err.textContent = 'Bahut baar galat password dala gaya. 5 minute baad phir try karein.';
+        err.textContent = 'Too many wrong password attempts. 5 minute(s), then try again.';
         return false;
       }
       if (out && out.error === 'inactive') {
-        err.textContent = 'Ye ID band hai. MD se sampark karein.';
+        err.textContent = 'This ID is disabled. Please contact the MD.';
         return false;
       }
       recordFail(role, id);
       var left = checkLock(role, id);
       err.textContent = left > 0
-        ? 'Bahut baar galat password dala gaya. ' + left + ' minute baad phir try karein.'
-        : 'ID ya password galat hai. Phir se check karke likhein.';
+        ? 'Too many wrong password attempts. ' + left + ' minute(s), then try again.'
+        : 'Wrong ID or password. Please check and try again.';
       return false;
     }
     clearFails(role, id);
@@ -822,9 +872,9 @@ async function handleLogin(ev) {
     startSession(); /* dashboard pehle khulega */
     mergeWebsiteLeadsInBackground();
   } catch (e) {
-    err.textContent = 'Internet ya Sheet se sampark nahi ho paya. Internet check karke phir try karein.';
+    err.textContent = 'Could not connect. Please check your internet connection and try again.';
   } finally {
-    $('login-btn').disabled = false; $('login-btn').textContent = 'Login Karein';
+    $('login-btn').disabled = false; $('login-btn').textContent = 'Login';
   }
   return false;
 }
@@ -839,12 +889,12 @@ function showForcedPasswordChange(user) {
   $('logout-btn').classList.remove('hidden');
   $('bottom-nav').innerHTML = '';
   if (state.user) {
-    var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'Department nahi laga');
+    var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
     $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
     $('user-chip').classList.remove('hidden');
     $('password-change-note').textContent = state.user.name +
-      ', suraksha ke liye pehle login par password badalna zaroori hai. ' +
-      'Naya password Sheet mein save hone ke baad hi LoanBox khulega.';
+      ', for security you must change your password on first login. ' +
+      'LoanBox will open after the new password is saved.';
   }
   refreshSaveStatus();
 }
@@ -856,25 +906,25 @@ async function handleForcedPasswordChange(ev) {
   var err = $('password-change-error');
   err.textContent = '';
   if (!current || !next || !confirmNext) {
-    err.textContent = 'Teeno khaane bharein — abhi wala password, naya password aur naya password dobara.';
+    err.textContent = 'Please fill all three fields — current password, new password, and new password again.';
     return false;
   }
   if (next.length < 6) {
-    err.textContent = 'Naya password kam se kam 6 akshar ka rakhein.';
+    err.textContent = 'New password must be at least 6 characters.';
     return false;
   }
   if (next !== confirmNext) {
-    err.textContent = 'Naya password aur dobara likha password ek jaisa nahi hai. Dono mein wahi password likhein.';
+    err.textContent = 'The new passwords do not match. Please enter the same password in both fields.';
     return false;
   }
   if (next === current) {
-    err.textContent = 'Naya password abhi wale password se alag rakhein.';
+    err.textContent = 'New password must be different from the current password.';
     return false;
   }
   var currentHash = await hashPassword(current);
   var newHash = await hashPassword(next);
   if (!currentHash || !newHash) {
-    err.textContent = 'Browser password surakshit nahi bana paya. Doosre browser mein try karein.';
+    err.textContent = 'This browser could not secure the password. Please try another browser.';
     return false;
   }
   state.pendingPasswordChange = {
@@ -888,10 +938,10 @@ async function handleForcedPasswordChange(ev) {
 }
 async function retryForcedPasswordChange() {
   if (!state.pendingPasswordChange) {
-    toast('Pehle naya password likhkar Save dabayein.');
+    toast('Please enter the new password and press Save first.');
     return;
   }
-  toast('Sheet mein password save karne ki dobara koshish ho rahi hai...');
+  toast('Retrying password save...');
   await sendForcedPasswordChange();
 }
 async function sendForcedPasswordChange() {
@@ -900,9 +950,9 @@ async function sendForcedPasswordChange() {
   var err = $('password-change-error');
   var btn = $('password-change-btn');
   btn.disabled = true;
-  btn.textContent = 'Sheet mein save ho raha hai...';
+  btn.textContent = 'Saving...';
   err.textContent = '';
-  setSaveStatus('busy', '<span>Naya password Sheet mein save ho raha hai...</span>');
+  setSaveStatus('busy', '<span>Naya password Saving...</span>');
   try {
     var out = await postJson({
       type: 'loanboxChangePassword',
@@ -914,17 +964,17 @@ async function sendForcedPasswordChange() {
     if (!out || !out.ok) {
       pending.failed = true;
       if (out && out.error === 'current_password_wrong') {
-        err.textContent = 'Abhi wala password galat hai. Jo asthayi password mila tha wahi likhein.';
+        err.textContent = 'Current password is wrong. Please enter the temporary password you received.';
       } else if (out && out.error === 'password_same') {
-        err.textContent = 'Naya password abhi wale password se alag rakhein.';
+        err.textContent = 'New password must be different from the current password.';
       } else if (out && out.error === 'password_too_short') {
-        err.textContent = 'Naya password kam se kam 6 akshar ka rakhein.';
+        err.textContent = 'New password must be at least 6 characters.';
       } else if (out && out.error === 'inactive') {
-        err.textContent = 'Ye ID band hai. MD se sampark karein.';
+        err.textContent = 'This ID is disabled. Please contact the MD.';
       } else if (out && out.error === 'session_expired') {
-        err.textContent = 'Session khatm ho gaya. Logout karke phir login karein, phir naya password rakhein.';
+        err.textContent = 'Session expired. Please logout, login again, then set a new password.';
       } else {
-        err.textContent = 'Naya password Sheet mein save nahi hua. Internet check karke "Dobara Koshish Karein" dabayein.';
+        err.textContent = 'Naya password Save failed. Internet check karke "Retry" dabayein.';
       }
       refreshSaveStatus();
       return out || { ok: false };
@@ -942,31 +992,77 @@ async function sendForcedPasswordChange() {
     $('pwd-confirm-forced').value = '';
     lastSavedAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     startSession();
-    setSaveStatus('ok', '<span>✓ Sheet mein save ho gaya • Naya password lag gaya • ' + esc(lastSavedAt) + '</span>' +
-      '<button class="btn small secondary" onclick="refreshData()">Taaza Data Laayein</button>');
-    toast('Naya password Sheet mein save ho gaya. Ab LoanBox khul gaya hai.');
+    setSaveStatus('ok', '<span>✓ Saved • New password set • ' + esc(lastSavedAt) + '</span>' +
+      '<button class="btn small secondary" onclick="refreshData()">Refresh Data</button>');
+    toast('New password saved. LoanBox is now open.');
     mergeWebsiteLeadsInBackground();
     if (saveQueue.length) processSaveQueue();
     return out;
   } catch (e) {
     pending.failed = true;
-    err.textContent = 'Internet ya Sheet se sampark nahi ho paya. Naya password save nahi hua hai — "Dobara Koshish Karein" dabayein.';
+    err.textContent = 'Internet ya Sheet se sampark nahi ho paya. New password was not saved — press "Retry".';
     refreshSaveStatus();
     return { ok: false, error: 'network' };
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Naya Password Save Karein';
+    btn.textContent = 'Save New Password';
   }
 }
+
+/* Session persistence: token sessionStorage mein, taaki refresh
+   par login na maange. Idle auto-logout pehle jaisa hi hai. */
+var SESSION_KEY = 'loanbox_session_v1';
+function persistSession() {
+  try {
+    if (state.sessionToken && state.user) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        token: state.sessionToken, user: state.user, lastActivity: state.lastActivity
+      }));
+    }
+  } catch (e) {}
+}
+function clearPersistedSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
+async function restoreSession() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(SESSION_KEY); } catch (e) {}
+  if (!raw) return;
+  var saved;
+  try { saved = JSON.parse(raw); } catch (e) { clearPersistedSession(); return; }
+  if (!saved || !saved.token) { clearPersistedSession(); return; }
+  if (Date.now() - (saved.lastActivity || 0) >= CONFIG.IDLE_MS) { clearPersistedSession(); return; }
+  state.sessionToken = saved.token;
+  try {
+    var out = await postJson({ type: 'loanboxLoadSession', sessionToken: state.sessionToken });
+    if (!out || !out.ok) { state.sessionToken = ''; clearPersistedSession(); return; }
+    state.user = out.user;
+    if (state.user.role === 'staff') state.user.dept = normalizeDept(state.user.dept);
+    state.mustChangePassword = false;
+    applyPortalData(out.data);
+    startSession();
+    mergeWebsiteLeadsInBackground();
+  } catch (e) { state.sessionToken = ''; }
+}
+/* Auto-refresh: har 60 second taaza data, bina user ko roke.
+   Modal khula ho, form bhar raha ho ya save baki ho to skip. */
+setInterval(function () {
+  if (!state.user || state.mustChangePassword || saveQueue.length || saveInFlight) return;
+  var modal = $('modal-bg');
+  if (modal && modal.classList.contains('open')) return;
+  var ae = document.activeElement;
+  if (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName || '')) return;
+  if (document.hidden) return;
+  refreshData(true);
+}, 60000);
 function startSession() {
   if (state.mustChangePassword) { showForcedPasswordChange(state.user); return; }
   state.lastActivity = Date.now(); state.idleWarned = false;
+  persistSession();
   state.section = 'dashboard';
   if (!state.dashMonth) state.dashMonth = todayIso().slice(0, 7);
   $('login-view').classList.add('hidden');
   $('app-view').classList.remove('hidden');
   $('logout-btn').classList.remove('hidden');
-  var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'Department nahi laga');
+  var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
   $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
   $('user-chip').classList.remove('hidden');
   refreshSaveStatus();
@@ -975,12 +1071,13 @@ function startSession() {
 }
 async function logout(skipServer) {
   if (saveQueue.length && !skipServer) {
-    if (!confirm('Kuch badlav Sheet mein save nahi hue hain. Phir bhi logout karein? Woh badlav kho jayenge.')) return;
+    if (!confirm('Some changes have not been saved. Logout anyway? Those changes will be lost.')) return;
   }
   if (!skipServer && state.sessionToken) {
     try { await postJson({ type: 'loanboxLogout', sessionToken: state.sessionToken }); } catch (e) {}
   }
   state.user = null; state.sessionToken = ''; saveQueue = []; lastSavedAt = '';
+  clearPersistedSession();
   state.mustChangePassword = false; state.pendingPasswordChange = null;
   state.db = { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null };
   $('app-view').classList.add('hidden');
@@ -992,10 +1089,10 @@ async function logout(skipServer) {
   $('bottom-nav').innerHTML = '';
   $('login-pwd').value = '';
 }
-async function refreshData() {
+async function refreshData(silent) {
   if (!state.sessionToken) return;
-  if (saveQueue.length) { toast('Pehle baki badlav save karein — "Dobara Koshish Karein" dabayein.'); return; }
-  toast('Sheet se taaza data la raha hoon...');
+  if (saveQueue.length) { toast('Please save the pending changes first — press "Retry".'); return; }
+  if (!silent) toast('Refreshing data...');
   try {
     var out = await postJson({ type: 'loanboxLoadSession', sessionToken: state.sessionToken });
     if (!out || !out.ok) {
@@ -1003,36 +1100,36 @@ async function refreshData() {
         showForcedPasswordChange(out.user || state.user);
         toast('Pehle naya password rakhein — uske baad hi LoanBox khulega.');
       }
-      else if (out && out.error === 'session_expired') { toast('Session khatm ho gaya — phir se login karein.'); logout(true); }
-      else toast('Taaza data nahi aaya. Internet check karein.');
+      else if (out && out.error === 'session_expired') { toast('Session expired — please login again.'); logout(true); }
+      else toast('Could not refresh data. Please check your internet connection.');
       return;
     }
     state.user = out.user;
     if (state.user.role === 'staff') state.user.dept = normalizeDept(state.user.dept);
     applyPortalData(out.data);
-    toast('Taaza data aa gaya.');
+    if (!silent) toast('Data refreshed.');
     renderNav(); renderSection();
     mergeWebsiteLeadsInBackground();
-  } catch (e) { toast('Taaza data nahi aaya. Internet check karein.'); }
+  } catch (e) { toast('Could not refresh data. Please check your internet connection.'); }
 }
 /* Auto-logout: 25 minute par chetaavni, 30 minute par logout */
 ['click', 'keydown', 'touchstart'].forEach(function (evName) {
-  document.addEventListener(evName, function () { state.lastActivity = Date.now(); state.idleWarned = false; }, true);
+  document.addEventListener(evName, function () { state.lastActivity = Date.now(); state.idleWarned = false; if (state.user) persistSession(); }, true);
 });
 setInterval(function () {
   if (!state.user) return;
   var idle = Date.now() - state.lastActivity;
-  if (idle >= CONFIG.IDLE_MS) { toast('30 minute kaam nahi hua, isliye auto-logout ho gaya.'); logout(); }
+  if (idle >= CONFIG.IDLE_MS) { toast('No activity for 30 minutes, so you have been logged out automatically.'); logout(); }
   else if (idle >= CONFIG.IDLE_WARN_MS && !state.idleWarned) {
     state.idleWarned = true;
-    toast('5 minute mein auto-logout ho jayega. Kaam jaari rakhne ke liye kahin tap karein.');
+    toast('You will be logged out in 5 minutes. Tap anywhere to continue.');
   }
 }, 30000);
 
 /* ---------------- Navigation ---------------- */
 function navItems() {
   var items = [
-    ['dashboard', 'Dashboard'], ['reminder', 'Aaj Ka Kaam']
+    ['dashboard', 'Dashboard'], ['reminder', 'Today’s Work']
   ];
   if (!isPartner()) items.push(['leads', 'Leads']);
   items.push(['cases', 'Cases'], ['documents', 'Documents'], ['disbursement', 'Disbursement'],
@@ -1091,14 +1188,14 @@ function renderSection() {
     eligibility: renderEligibility, business: renderBusiness, loginreport: renderLoginReport,
     audit: renderAudit
   }[state.section];
-  root.innerHTML = fn ? fn() : '<div class="empty">Ye hissa nahi mila.</div>';
+  root.innerHTML = fn ? fn() : '<div class="empty">Section not found.</div>';
 }
 /* ---------------- Modal / form helpers ---------------- */
 function openModal(html) { $('modal-box').innerHTML = html; $('modal-bg').classList.add('open'); }
 function closeModal() { $('modal-bg').classList.remove('open'); $('modal-box').innerHTML = ''; }
 function modalHead(title) {
   return '<div class="row between"><h3 style="margin:0">' + esc(title) + '</h3>' +
-    '<button class="btn small secondary" onclick="closeModal()">Band Karein</button></div>';
+    '<button class="btn small secondary" onclick="closeModal()">Close</button></div>';
 }
 function fld(id, label, value, type, full) {
   return '<div class="' + (full ? 'full' : '') + '"><label for="' + id + '">' + esc(label) + '</label>' +
@@ -1118,7 +1215,7 @@ function txt(id, label, value, full) {
 function val(id) { var el = $(id); return el ? el.value.trim() : ''; }
 function num(id) { return Number(val(id).replace(/[^0-9.\-]/g, '')) || 0; }
 function confirmDelete(what, fnName, id, extra) {
-  if (confirm('Kya aap pakka delete karna chahte hain?\n\n' + what)) {
+  if (confirm('Are you sure you want to delete this?\n\n' + what)) {
     var fn = window[fnName];
     if (typeof fn === 'function') fn(id, extra);
   }
@@ -1128,7 +1225,7 @@ function statCard(num, label, cls) {
 }
 function barRows(obj) {
   var keys = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; });
-  if (!keys.length) return '<div class="muted">Abhi koi data nahi hai.</div>';
+  if (!keys.length) return '<div class="muted">No data yet.</div>';
   var max = Math.max.apply(null, keys.map(function (k) { return obj[k]; })) || 1;
   return keys.map(function (k) {
     return '<div class="bar-row"><span>' + esc(k || '—') + '</span><span class="bar"><i style="width:' +
@@ -1160,10 +1257,10 @@ function dashboardStats(ym, deptFilter) {
   });
   var byBank = {}, byStaff = {}, byDept = {}, byProduct = {};
   monthCases.forEach(function (c) {
-    byBank[c.bank || 'Bank nahi chuna'] = (byBank[c.bank || 'Bank nahi chuna'] || 0) + 1;
-    byStaff[staffName(c.assignedStaffId) || c.staffName || 'Assign nahi'] =
-      (byStaff[staffName(c.assignedStaffId) || c.staffName || 'Assign nahi'] || 0) + 1;
-    byDept[caseDept(c) || 'Department nahi laga'] = (byDept[caseDept(c) || 'Department nahi laga'] || 0) + 1;
+    byBank[c.bank || 'Bank not selected'] = (byBank[c.bank || 'Bank not selected'] || 0) + 1;
+    byStaff[staffName(c.assignedStaffId) || c.staffName || 'Not assigned'] =
+      (byStaff[staffName(c.assignedStaffId) || c.staffName || 'Not assigned'] || 0) + 1;
+    byDept[caseDept(c) || 'No department'] = (byDept[caseDept(c) || 'No department'] || 0) + 1;
     byProduct[c.product || '—'] = (byProduct[c.product || '—'] || 0) + 1;
   });
   var today = todayIso();
@@ -1209,23 +1306,23 @@ function renderDashboard() {
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.dashMonth=this.value;renderSection()">' +
     (isAdmin() ? '<select style="width:auto" onchange="state.filters.dashDept=this.value;renderSection()">' +
       ['All'].concat(DEPARTMENTS).map(function (d) {
-        return '<option value="' + esc(d) + '"' + (deptFilter === d ? ' selected' : '') + '>' + (d === 'All' ? 'Sab Department' : esc(d)) + '</option>';
+        return '<option value="' + esc(d) + '"' + (deptFilter === d ? ' selected' : '') + '>' + (d === 'All' ? 'All Departments' : esc(d)) + '</option>';
       }).join('') + '</select>' : '') +
     '</div></div>';
   html += '<div class="grid cards">' +
-    statCard(s.totalCases, 'Is mahine ke kul case', 'navy') +
+    statCard(s.totalCases, 'Total cases this month', 'navy') +
     statCard(s.inProcess, 'In-Process case', 'saffron') +
     statCard(s.sanctionedCount, 'Sanctioned (' + fmtRsShort(s.sanctionedAmt) + ')') +
     statCard(s.disbursedCount, 'Disbursed (' + fmtRsShort(s.disbursedAmt) + ')') +
     statCard(s.rejected, 'Rejected', 'maroon') +
-    statCard(s.newLeads, 'Is mahine ki nayi lead', 'navy') +
-    statCard(s.followToday, 'Aaj ka follow-up', 'saffron') +
+    statCard(s.newLeads, 'New leads this month', 'navy') +
+    statCard(s.followToday, 'Today’s follow-ups', 'saffron') +
     statCard(s.pddPending, 'PDD pending (' + s.pddOverdue + ' overdue)', s.pddOverdue ? 'red' : '') +
     statCard(s.otcPending, 'OTC pending', 'saffron') +
-    statCard(s.dpdCount, 'DPD case (EMI atki)', s.dpdCount ? 'red' : '') +
+    statCard(s.dpdCount, 'DPD cases (overdue EMI)', s.dpdCount ? 'red' : '') +
     (isAdmin() ? statCard(s.payoutPending, 'Payout pending (' + fmtRsShort(s.payoutPendingAmt) + ')', 'maroon') : '') +
     '</div>';
-  html += '<div class="card" style="margin-top:12px"><h3>Case Pipeline (kul)</h3><div class="grid cards">' +
+  html += '<div class="card" style="margin-top:12px"><h3>Case Pipeline (total)</h3><div class="grid cards">' +
     STAGES.map(function (st, i) { return statCard(s.pipeline[i], st); }).join('') + '</div></div>';
   html += '<div class="grid two" style="margin-top:12px">' +
     '<div class="card"><h3>Bank-wise Case (is mahine)</h3>' + barRows(s.byBank) + '</div>' +
@@ -1233,13 +1330,13 @@ function renderDashboard() {
     '<div class="card"><h3>Department-wise Case</h3>' + barRows(s.byDept) + '</div>' +
     '<div class="card"><h3>Product-wise Case</h3>' + barRows(s.byProduct) + '</div></div>';
   if (!visibleCases().length && !visibleLeads().length) {
-    html += '<div class="empty" style="margin-top:12px">Abhi koi case/lead nahi hai. Sheet mein jo data hai wahi yahan dikhega — ' +
-      (isPartner() ? 'aapke case MD/staff punch karenge to yahan dikhenge.' : 'Leads ya Cases se shuruaat karein.') + '</div>';
+    html += '<div class="empty" style="margin-top:12px">No cases or leads yet. ' +
+      (isPartner() ? 'Your cases will appear here once punched by the MD/staff.' : 'Start from Leads or Cases.') + '</div>';
   }
   return html;
 }
 
-/* ---------------- Aaj Ka Kaam (Reminder) ---------------- */
+/* ---------------- Today’s Work (Reminder) ---------------- */
 function reminderItems() {
   var today = todayIso();
   var items = [];
@@ -1270,7 +1367,7 @@ function reminderItems() {
     }
     (c.bankLogins || []).forEach(function (b) {
       if (b.query && !b.queryReplyDate) {
-        items.push({ kind: 'Bank Query Jawab Baki', title: c.customerName,
+        items.push({ kind: 'Bank query reply pending', title: c.customerName,
           sub: (b.bank || '') + ' • ' + b.query, date: b.queryDate || today,
           phone: c.phone, overdue: (b.queryDate || today) < today, caseId: c.id });
       }
@@ -1282,23 +1379,23 @@ function reminderItems() {
     }
   });
   if (isAdmin() && invoiceWindowOpen()) {
-    items.push({ kind: 'GST Invoice', title: 'Invoice banane ki khidki khuli hai (2–10 taarikh)',
-      sub: 'Pichhle mahine ke disbursed case ka invoice banayein', date: today, phone: '', overdue: false, section: 'invoice' });
+    items.push({ kind: 'GST Invoice', title: 'Invoice window is open (2nd–10th)',
+      sub: 'Create the invoice for last month’s disbursed cases', date: today, phone: '', overdue: false, section: 'invoice' });
   }
   items.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
   return items;
 }
 function renderReminder() {
   var items = reminderItems();
-  var html = '<h2>Aaj Ka Kaam</h2><p class="muted">Aaj aur pehle ke baki kaam — lead/case follow-up, PDD due, DPD, bank query' +
+  var html = '<h2>Today’s Work</h2><p class="muted">Today’s and earlier pending work — lead/case follow-ups, PDD due, DPD, bank queries' +
     (isAdmin() ? ', payout aur invoice' : '') + '.</p>';
-  if (!items.length) return html + '<div class="empty">Aaj koi baki kaam nahi hai. Bahut badhiya!</div>';
+  if (!items.length) return html + '<div class="empty">No pending work today. Well done!</div>';
   html += items.map(function (it) {
     var open = it.caseId ? 'openCaseDetail(\'' + escJs(it.caseId) + '\')'
       : it.section ? 'showSection(\'' + it.section + '\')' : 'showSection(\'leads\')';
     return '<div class="list-item"><div class="row between"><div><b>' + esc(it.title) + '</b> ' +
       '<span class="badge ' + (it.overdue ? 'red' : 'amber') + '">' + esc(it.kind) + '</span>' +
-      '<div class="muted small">' + esc(it.sub) + ' • Taarikh: ' + esc(it.date) + (it.overdue ? ' (overdue)' : '') + '</div></div>' +
+      '<div class="muted small">' + esc(it.sub) + ' • Date: ' + esc(it.date) + (it.overdue ? ' (overdue)' : '') + '</div></div>' +
       '<div class="row">' + waBtn(it.phone) + callBtn(it.phone) +
       '<button class="btn small secondary" onclick="' + open + '">Kholein</button></div></div></div>';
   }).join('');
@@ -1321,12 +1418,12 @@ function renderLeads() {
     return true;
   });
   var html = '<div class="row between"><h2>Lead Management</h2>' +
-    '<button class="btn" onclick="openLeadForm()">+ Nayi Lead</button></div>';
+    '<button class="btn" onclick="openLeadForm()">+ New Lead</button></div>';
   html += '<div class="subtabs">' +
-    '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">Sab Lead (' + all.length + ')</button>' +
-    '<button class="' + (state.leadView === 'mine' ? 'active' : '') + '" onclick="state.leadView=\'mine\';renderSection()">Maine Dali (' + myDaliLeads().length + ')</button></div>';
+    '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">All Leads (' + all.length + ')</button>' +
+    '<button class="' + (state.leadView === 'mine' ? 'active' : '') + '" onclick="state.leadView=\'mine\';renderSection()">Added by Me (' + myDaliLeads().length + ')</button></div>';
   html += '<div class="filters">' +
-    '<div><label>Search (naam/mobile)</label><input id="lead-search" value="' + esc(f.leadQ) + '" oninput="debouncedSearchRender(\'leadQ\',this.value,\'lead-search\')"></div>' +
+    '<div><label>Search (name/mobile)</label><input id="lead-search" value="' + esc(f.leadQ) + '" oninput="debouncedSearchRender(\'leadQ\',this.value,\'lead-search\')"></div>' +
     '<div><label>Status</label><select onchange="state.filters.leadStatus=this.value;renderSection()">' +
       ['All'].concat(LEAD_STATUSES).map(function (s) {
         return '<option' + (f.leadStatus === s ? ' selected' : '') + '>' + esc(s) + '</option>';
@@ -1336,35 +1433,35 @@ function renderLeads() {
         return '<option' + (f.leadDept === s ? ' selected' : '') + '>' + esc(s) + '</option>';
       }).join('') + '</select></div>' : '') +
     '</div>';
-  if (!list.length) return html + '<div class="empty">Koi lead nahi mili.</div>';
+  if (!list.length) return html + '<div class="empty">No leads found.</div>';
   html += list.map(leadCard).join('');
   return html;
 }
 function leadCard(l) {
   var dept = leadDept(l);
-  var staffOpts = '<option value="">Assign karein...</option>' + state.db.staff
+  var staffOpts = '<option value="">Assign to...</option>' + state.db.staff
     .filter(function (s) { return s.active !== false; })
     .map(function (s) {
       return '<option value="' + esc(s.id) + '"' + (String(l.assignedStaffId) === String(s.id) ? ' selected' : '') + '>' +
         esc(s.name) + ' (' + esc(normalizeDept(s.dept) || '—') + ')</option>';
     }).join('');
-  return '<div class="list-item"><div class="row between"><div><b>' + esc(l.name) + '</b> ' +
-    '<span class="badge navy">' + esc(dept || 'Department nahi') + '</span> ' +
+  return '<div class="lead-card"><div class="row between"><div><b>' + esc(l.name) + '</b> ' +
+    '<span class="badge navy">' + esc(dept || 'No department') + '</span> ' +
     '<span class="badge ' + (l.status === 'New' ? 'amber' : '') + '">' + esc(l.status || 'New') + '</span>' +
     '<div class="muted small">' + esc(l.product || '') + ' • ' + esc(l.phone || '') +
     (l.city ? ' • ' + esc(l.city) : '') + ' • ' + esc(l.date || '') +
     (l.source ? ' • ' + esc(l.source) : '') +
-    (l.createdByName ? ' • Dali: ' + esc(l.createdByName) : '') + '</div>' +
+    (l.createdByName ? ' • Added by: ' + esc(l.createdByName) : '') + '</div>' +
     (l.note ? '<div class="small">' + esc(l.note) + '</div>' : '') + '</div>' +
     '<div class="row">' + waBtn(l.phone) + callBtn(l.phone) + '</div></div>' +
-    '<div class="row" style="margin-top:9px">' +
+    '<div class="lead-actions">' +
     '<select style="width:auto" onchange="updateLeadStatus(\'' + escJs(l.id) + '\',this.value)">' +
       LEAD_STATUSES.map(function (s) { return '<option' + (l.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
     '<select style="width:auto" onchange="assignLead(\'' + escJs(l.id) + '\',this.value)">' + staffOpts + '</select>' +
     '<input type="date" style="width:auto" value="' + esc(l.followUpDate || '') + '" onchange="updateLeadFollowup(\'' + escJs(l.id) + '\',this.value)">' +
-    '<button class="btn small" onclick="convertLeadToCase(\'' + escJs(l.id) + '\')">Case Punch Karein</button>' +
-    '<button class="btn small secondary" onclick="openLeadForm(\'' + escJs(l.id) + '\')">Badlein</button>' +
-    '<button class="btn small danger" onclick="confirmDelete(\'Lead\',\'deleteLead\',\'' + escJs(l.id) + '\')">Delete</button>' +
+    iconBtn('punch', 'Punch Case', "convertLeadToCase('" + escJs(l.id) + "')") +
+    iconBtn('edit', 'Edit Lead', "openLeadForm('" + escJs(l.id) + "')") +
+    iconBtn('del', 'Delete Lead', "confirmDelete('Lead','deleteLead','" + escJs(l.id) + "')") +
     '</div></div>';
 }
 async function saveLead(l, action, detail) {
@@ -1373,36 +1470,44 @@ async function saveLead(l, action, detail) {
   renderSection();
 }
 function updateLeadStatus(id, status) { var l = findLead(id); if (l) { l.status = status; saveLead(l, 'Lead status badla', l.name + ' -> ' + status); } }
-function assignLead(id, staffId) { var l = findLead(id); if (l) { l.assignedStaffId = staffId; saveLead(l, 'Lead assign ki', l.name + ' -> ' + staffName(staffId)); } }
+function assignLead(id, staffId) { var l = findLead(id); if (l) { l.assignedStaffId = staffId; saveLead(l, 'Lead assigned', l.name + ' -> ' + staffName(staffId)); } }
 function updateLeadFollowup(id, date) { var l = findLead(id); if (l) { l.followUpDate = date; saveLead(l, 'Lead follow-up date', l.name + ' • ' + date); } }
 async function deleteLead(id) {
   var l = findLead(id); if (!l) return;
   l.deleted = true;
-  await saveLead(l, 'Lead delete ki', l.name);
-  toast('Lead delete ho gayi. Sheet mein save ho raha hai...');
+  /* Tombstone: server load par deleted lead nahi bhejta, isliye
+     website-lead merge use wapas jod deta tha. Deleted ID settings
+     mein hamesha ke liye rakho, merge use skip karega. */
+  if (!state.db.settings) state.db.settings = { payoutGrid: [], business: {}, invoices: [] };
+  if (!Array.isArray(state.db.settings.deletedLeadIds)) state.db.settings.deletedLeadIds = [];
+  if (state.db.settings.deletedLeadIds.indexOf(id) === -1) state.db.settings.deletedLeadIds.push(id);
+  touchRecord(l);
+  await persist({ leads: [l], settings: state.db.settings }, 'Lead deleted', l.name);
+  renderSection();
+  toast('Lead delete ho gayi. Saving...');
 }
 function leadRoutingText() {
   var product = val('lf-product');
   var target = val('lf-target');
   var dept = target === 'Back Office' ? 'Back Office' : productDept(product);
   var el = $('lf-routing');
-  if (el) el.innerHTML = 'Ye lead <b>' + esc(dept || '—') + '</b> department ko jayegi.' +
-    (dept === 'Back Office' ? ' Back Office ko sirf wahi lead dikhti hai jo use dali gayi ho.' : '');
+  if (el) el.innerHTML = 'This lead will go to the <b>' + esc(dept || '—') + '</b> department.' +
+    (dept === 'Back Office' ? ' Back Office only sees leads sent to Back Office.' : '');
 }
 function openLeadForm(id) {
   var l = id ? findLead(id) : null;
-  openModal(modalHead(l ? 'Lead Badlein' : 'Nayi Lead') +
+  openModal(modalHead(l ? 'Edit Lead' : 'New Lead') +
     '<div class="form-grid">' +
-    fld('lf-name', 'Customer ka naam *', l ? l.name : '') +
+    fld('lf-name', 'Customer name *', l ? l.name : '') +
     fld('lf-phone', 'Mobile number *', l ? l.phone : '', 'tel') +
     sel('lf-product', 'Product', PRODUCTS, l ? l.product : PRODUCTS[0]) +
     fld('lf-city', 'City', l ? l.city : 'Amravati') +
-    sel('lf-target', 'Lead kahan bhejein', [['auto', 'Auto — product ke department ko'], ['Back Office', 'Back Office ko']],
+    sel('lf-target', 'Send lead to', [['auto', 'Auto — to the product department'], ['Back Office', 'To Back Office']],
         l && leadDept(l) === 'Back Office' ? 'Back Office' : 'auto') +
     fld('lf-follow', 'Follow-up date', l ? l.followUpDate : '', 'date') +
     txt('lf-note', 'Note', l ? l.note : '', true) +
     '</div><div id="lf-routing" class="note-box"></div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveLeadForm(\'' + escJs(id || '') + '\')">Sheet Mein Save Karein</button>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveLeadForm(\'' + escJs(id || '') + '\')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
   $('lf-product').addEventListener('change', leadRoutingText);
   $('lf-target').addEventListener('change', leadRoutingText);
@@ -1410,12 +1515,12 @@ function openLeadForm(id) {
 }
 async function saveLeadForm(id) {
   var name = val('lf-name'), phone = mobile10(val('lf-phone'));
-  if (!name || phone.length !== 10) { toast('Naam aur sahi 10 ank ka mobile number likhein.'); return; }
+  if (!name || phone.length !== 10) { toast('Please enter a name and a valid 10-digit mobile number.'); return; }
   var product = val('lf-product');
   var dept = val('lf-target') === 'Back Office' ? 'Back Office' : productDept(product);
   if (!id) {
     var dup = visibleLeads().filter(function (l) { return mobile10(l.phone) === phone; })[0];
-    if (dup && !confirm('Is mobile number ki lead pehle se hai: ' + dup.name + ' (' + (dup.status || 'New') + ').\nPhir bhi nayi lead dalein?')) return;
+    if (dup && !confirm('A lead with this mobile number already exists: ' + dup.name + ' (' + (dup.status || 'New') + ').\nAdd a new lead anyway?')) return;
   }
   var l = id ? findLead(id) : null;
   if (!l) {
@@ -1428,7 +1533,7 @@ async function saveLeadForm(id) {
   l.dept = dept; l.followUpDate = val('lf-follow'); l.note = val('lf-note');
   closeModal();
   await saveLead(l, id ? 'Lead badli' : 'Nayi lead dali', name + ' • ' + product + ' -> ' + dept);
-  toast('Lead ' + dept + ' department ko gayi. Sheet mein save ho raha hai...');
+  toast('Lead ' + dept + ' department. Saving...');
 }
 
 /* ---------------- Cases / Pipeline / Status / Draft ---------------- */
@@ -1461,7 +1566,7 @@ function caseFiltersHtml() {
   var f = state.filters;
   var banks = ['All'].concat(BANKS);
   return '<div class="filters">' +
-    '<div><label>Search (naam/mobile/Case ID/LAN)</label><input id="case-search" value="' + esc(f.caseQ) + '" oninput="debouncedSearchRender(\'caseQ\',this.value,\'case-search\')"></div>' +
+    '<div><label>Search (name/mobile/Case ID/LAN)</label><input id="case-search" value="' + esc(f.caseQ) + '" oninput="debouncedSearchRender(\'caseQ\',this.value,\'case-search\')"></div>' +
     '<div><label>Product</label><select onchange="state.filters.caseProduct=this.value;renderSection()">' +
       ['All'].concat(PRODUCTS).map(function (s) { return '<option' + (f.caseProduct === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
     '<div><label>Bank</label><select onchange="state.filters.caseBank=this.value;renderSection()">' +
@@ -1472,14 +1577,14 @@ function caseFiltersHtml() {
       }).join('') + '</select></div>' +
     '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;renderSection()">' +
       ['All'].concat(ALL_STAGES).map(function (s) { return '<option' + (f.caseStage === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label>Taarikh se</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;renderSection()"></div>' +
-    '<div><label>Taarikh tak</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;renderSection()"></div>' +
+    '<div><label>From date</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;renderSection()"></div>' +
+    '<div><label>To date</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;renderSection()"></div>' +
     '</div>';
 }
 function renderCases() {
   var html = '<div class="row between"><h2>Case Pipeline</h2>' +
-    (isPartner() ? '' : '<div class="row"><button class="btn secondary" onclick="openCaseForm(null,true)">Draft Banayein</button>' +
-    '<button class="btn" onclick="openCaseForm()">+ Case Punch Karein</button></div>') + '</div>';
+    (isPartner() ? '' : '<div class="row"><button class="btn secondary" onclick="openCaseForm(null,true)">Draft Create</button>' +
+    '<button class="btn" onclick="openCaseForm()">+ Punch Case</button></div>') + '</div>';
   html += '<div class="subtabs">' +
     [['pipeline', 'Pipeline'], ['status', 'Application Status'], ['drafts', 'Draft']].map(function (t) {
       return '<button class="' + (state.caseView === t[0] ? 'active' : '') + '" onclick="state.caseView=\'' + t[0] + '\';renderSection()">' + t[1] + '</button>';
@@ -1487,12 +1592,12 @@ function renderCases() {
   var list = filteredCases();
   if (state.caseView === 'drafts') {
     var drafts = list.filter(function (c) { return c.draft; });
-    if (!drafts.length) return html + '<div class="empty">Koi draft case nahi hai. Aadha bana case yahan save rehta hai.</div>';
+    if (!drafts.length) return html + '<div class="empty">No draft cases. Partly-filled cases are saved here.</div>';
     return html + drafts.map(caseCard).join('');
   }
   list = list.filter(function (c) { return !c.draft; });
   if (state.caseView === 'status') {
-    if (!list.length) return html + '<div class="empty">Koi case nahi mila.</div>';
+    if (!list.length) return html + '<div class="empty">No cases found.</div>';
     return html + '<div class="card table-scroll"><table><tr><th>Case</th><th>Customer</th><th>Product / Bank</th>' +
       '<th>Amount</th><th>EMI / ROI / Tenure</th><th>Stage</th><th>Staff</th><th></th></tr>' +
       list.map(function (c) {
@@ -1512,7 +1617,7 @@ function renderCases() {
   html += '<div class="pipeline">' + STAGES.concat(['Rejected']).map(function (stage) {
     var col = list.filter(function (c) { return canonicalStage(c.stage) === stage; });
     return '<div class="pipe-col"><h4>' + esc(stage) + '<span>' + col.length + '</span></h4>' +
-      (col.length ? col.map(caseCard).join('') : '<div class="muted small">Koi case nahi</div>') + '</div>';
+      (col.length ? col.map(caseCard).join('') : '<div class="muted small">No cases</div>') + '</div>';
   }).join('') + '</div>';
   return html;
 }
@@ -1522,9 +1627,9 @@ function caseCard(c) {
   return '<div class="case-card"><div class="row between"><span class="name">' + esc(c.customerName) + '</span>' +
     stageBadge(canonicalStage(c.stage)) + '</div>' +
     '<div class="meta">' + esc(c.id) + ' • ' + esc(c.product || '') + '<br>' +
-    esc(c.bank || 'Bank nahi chuna') + ' • ' + esc(caseDept(c) || 'Department nahi laga') + '<br>' +
+    esc(c.bank || 'Bank not selected') + ' • ' + esc(caseDept(c) || 'No department') + '<br>' +
     (c.phone ? esc(c.phone) + '<br>' : '') +
-    (pddPend ? '<span class="badge amber">PDD ' + pddPend + ' baki</span> ' : '') +
+    (pddPend ? '<span class="badge amber">PDD ' + pddPend + ' pending</span> ' : '') +
     (c.dpd && Number(c.dpd.days) > 0 && c.dpd.status !== 'Regular'
       ? '<span class="badge red">DPD ' + esc(c.dpd.days) + ' din</span>' : '') +
     '</div><div class="amt">' + fmtRsShort(disbAmount(c) || sanctionAmount(c) || c.amount) + '</div>' +
@@ -1546,20 +1651,20 @@ function openCaseForm(id, asDraft, fromLead) {
   var lead = fromLead ? findLead(fromLead) : null;
   var product = c ? c.product : lead ? lead.product : PRODUCTS[0];
   var dept = c ? caseDept(c) : lead ? leadDept(lead) : productDept(product);
-  openModal(modalHead(c ? 'Case Badlein — ' + c.id : asDraft ? 'Draft Case' : 'Case Punch Karein') +
+  openModal(modalHead(c ? 'Edit Case — ' + c.id : asDraft ? 'Draft Case' : 'Punch Case') +
     '<div class="form-grid">' +
-    fld('cf-name', 'Customer ka naam *', c ? c.customerName : lead ? lead.name : '') +
+    fld('cf-name', 'Customer name *', c ? c.customerName : lead ? lead.name : '') +
     fld('cf-phone', 'Mobile number', c ? c.phone : lead ? lead.phone : '', 'tel') +
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
     fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : '', 'number') +
     sel('cf-stage', 'Stage', ALL_STAGES, c ? canonicalStage(c.stage) : 'Lead') +
-    sel('cf-dept', 'Department', [['', 'Department nahi laga']].concat(DEPARTMENTS), dept) +
-    sel('cf-staff', 'Assigned Staff', [['', 'Assign nahi']].concat(state.db.staff
+    sel('cf-dept', 'Department', [['', 'No department']].concat(DEPARTMENTS), dept) +
+    sel('cf-staff', 'Assigned Staff', [['', 'Not assigned']].concat(state.db.staff
       .filter(function (s) { return s.active !== false; })
       .map(function (s) { return [s.id, s.name + ' (' + (normalizeDept(s.dept) || '—') + ')']; })),
       c ? c.assignedStaffId : isStaff() ? state.user.id : '') +
-    sel('cf-partner', 'DSA Partner (agar ho)', [['', 'Koi nahi']].concat(state.db.partners
+    sel('cf-partner', 'DSA Partner (agar ho)', [['', 'None']].concat(state.db.partners
       .map(function (p) { return [p.code, p.businessName + ' (' + p.code + ')']; })), c ? c.partnerCode : '') +
     fld('cf-city', 'City', c ? c.city : lead ? lead.city : 'Amravati') +
     fld('cf-lan', 'Bank LAN / Application No.', c ? c.lan : '') +
@@ -1568,11 +1673,11 @@ function openCaseForm(id, asDraft, fromLead) {
     txt('cf-note', 'Note', c ? c.note : lead ? lead.note : '', true) +
     '</div><div id="cf-dept-note" class="note-box"></div>' +
     '<div class="row" style="margin-top:12px">' +
-    '<button class="btn" onclick="saveCaseForm(\'' + escJs(id || '') + '\',' + (asDraft ? 'true' : 'false') + ',\'' + escJs(fromLead || '') + '\')">Sheet Mein Save Karein</button>' +
+    '<button class="btn" onclick="saveCaseForm(\'' + escJs(id || '') + '\',' + (asDraft ? 'true' : 'false') + ',\'' + escJs(fromLead || '') + '\')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
   var upd = function () {
     var d = val('cf-dept') || productDept(val('cf-product'));
-    $('cf-dept-note').innerHTML = 'Ye case <b>' + esc(d || 'bina department ke (sirf MD ko dikhega)') + '</b> department mein jayega.';
+    $('cf-dept-note').innerHTML = 'Ye case <b>' + esc(d || 'without department (visible to MD only)') + '</b> department.';
   };
   $('cf-product').addEventListener('change', function () {
     if (!val('cf-dept')) $('cf-dept').value = productDept(val('cf-product'));
@@ -1583,7 +1688,7 @@ function openCaseForm(id, asDraft, fromLead) {
 }
 async function saveCaseForm(id, asDraft, fromLead) {
   var name = val('cf-name');
-  if (!name && !asDraft) { toast('Customer ka naam likhein.'); return; }
+  if (!name && !asDraft) { toast('Please enter the customer name.'); return; }
   var c = id ? findCase(id) : null;
   var isNew = !c;
   if (!c) {
@@ -1615,7 +1720,7 @@ async function saveCaseForm(id, asDraft, fromLead) {
     var l = findLead(fromLead);
     if (l) { l.status = 'Case Bana'; l.caseId = c.id; await saveLead(l, 'Lead se case bana', l.name + ' -> ' + c.id); }
   }
-  toast('Case ' + c.id + ' Sheet mein save ho raha hai...');
+  toast('Case ' + c.id + ' Saving...');
 }
 function convertLeadToCase(leadId) { openCaseForm(null, false, leadId); }
 async function deleteCase(id) {
@@ -1623,7 +1728,7 @@ async function deleteCase(id) {
   c.deleted = true;
   closeModal();
   await saveCase(c, 'Case delete kiya', c.id + ' • ' + c.customerName);
-  toast('Case delete ho gaya. Sheet mein save ho raha hai...');
+  toast('Case deleted. Saving...');
 }
 async function publishDraft(id) {
   var c = findCase(id); if (!c) return;
@@ -1655,7 +1760,7 @@ function openCaseDetail(id, tab) {
   }[caseTab](c);
   openModal(modalHead(c.customerName + ' — ' + c.id) +
     '<div class="row" style="margin:8px 0">' + stageBadge(canonicalStage(c.stage)) +
-    '<span class="badge navy">' + esc(caseDept(c) || 'Department nahi laga') + '</span>' +
+    '<span class="badge navy">' + esc(caseDept(c) || 'No department') + '</span>' +
     '<span class="badge grey">' + esc(c.product || '') + '</span>' +
     (c.draft ? '<span class="badge amber">Draft</span>' : '') +
     waBtn(c.phone) + callBtn(c.phone) + '</div>' +
@@ -1686,9 +1791,9 @@ function caseInfoHtml(c) {
     fld('st-follow', 'Follow-up date', c.followUpDate, 'date') +
     txt('st-note', 'Stage note', '', true) + '</div>' +
     '<div class="row" style="margin-top:10px">' +
-    '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Stage Save Karein</button>' +
-    (isPartner() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Case Badlein</button>') +
-    (c.draft && !isPartner() ? '<button class="btn warn" onclick="publishDraft(\'' + escJs(c.id) + '\');closeModal()">Draft Pakka Karein</button>' : '') +
+    '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Save Stage</button>' +
+    (isPartner() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
+    (c.draft && !isPartner() ? '<button class="btn warn" onclick="publishDraft(\'' + escJs(c.id) + '\');closeModal()">Confirm Draft</button>' : '') +
     (isPartner() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
     '</div>';
 }
@@ -1698,9 +1803,9 @@ async function saveStageForm(id) {
   /* Document Checker chetaavni: kagaz adhoore hon to Bank Login se pehle roko-batao */
   if (newStage === 'Bank Login' && stageIndex(c.stage) < stageIndex('Bank Login')) {
     var pend = pendingDocs(c);
-    if (pend.length && !confirm('Chetaavni: ' + pend.length + ' document abhi baki/reject hain:\n' +
+    if (pend.length && !confirm('Chetaavni: ' + pend.length + ' document(s) are still pending/rejected:\n' +
         pend.map(function (d) { return '• ' + d.name + ' (' + d.status + ')'; }).join('\n') +
-        '\n\nPhir bhi case Bank Login par le jayein?')) return;
+        '\n\nMove the case to Bank Login anyway?')) return;
   }
   var old = canonicalStage(c.stage);
   c.stage = newStage;
@@ -1719,7 +1824,7 @@ async function saveStageForm(id) {
 function caseDocsHtml(c) {
   var docs = ensureDocuments(c);
   var pend = pendingDocs(c).length;
-  return (pend ? '<div class="warn-box">' + pend + ' document baki/reject hain. Bank Login se pehle poore kar lein.</div>'
+  return (pend ? '<div class="warn-box">' + pend + ' document(s) are pending/rejected. Please complete them before Bank Login.</div>'
                : '<div class="ok-box">Saare document mil gaye/verified hain.</div>') +
     docs.map(function (d, i) {
       return '<div class="list-item"><div class="row between"><b>' + esc(d.name) + '</b>' +
@@ -1733,7 +1838,7 @@ function caseDocsHtml(c) {
         '</div></div>';
     }).join('') +
     (isPartner() ? '' : '<div class="row"><input id="doc-new" style="flex:1" placeholder="Naya document naam">' +
-      '<button class="btn small" onclick="addDoc(\'' + escJs(c.id) + '\')">Document Jodein</button></div>');
+      '<button class="btn small" onclick="addDoc(\'' + escJs(c.id) + '\')">Document Add</button></div>');
 }
 async function updateDocStatus(id, i, status) {
   var c = findCase(id); if (!c) return;
@@ -1768,15 +1873,15 @@ function caseBankHtml(c) {
       ' • RM: ' + esc(b.rmName || '—') + (b.rmMobile ? ' (' + esc(b.rmMobile) + ')' : '') + '</div>' +
       (b.query ? '<div class="small"><b>Bank Query:</b> ' + esc(b.query) + ' (' + esc(b.queryDate || '') + ')</div>' : '') +
       (b.queryReply ? '<div class="small"><b>Jawab:</b> ' + esc(b.queryReply) + ' (' + esc(b.queryReplyDate || '') + ')</div>'
-                    : b.query ? '<div class="small" style="color:var(--red);font-weight:700">Query ka jawab baki hai</div>' : '') +
+                    : b.query ? '<div class="small" style="color:var(--red);font-weight:700">Bank query reply pending</div>' : '') +
       (b.note ? '<div class="small">' + esc(b.note) + '</div>' : '') +
       '<div class="row" style="margin-top:8px">' +
-      '<button class="btn small secondary" onclick="openBankForm(\'' + escJs(c.id) + '\',' + i + ')">Badlein</button>' +
+      '<button class="btn small secondary" onclick="openBankForm(\'' + escJs(c.id) + '\',' + i + ')">Edit</button>' +
       (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'Bank login record\',\'deleteBankLogin\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
       '</div></div>';
   }).join('');
-  return (list || '<div class="empty">Abhi bank login record nahi hai.</div>') +
-    '<button class="btn" style="margin-top:10px" onclick="openBankForm(\'' + escJs(c.id) + '\')">+ Bank Login Jodein</button>';
+  return (list || '<div class="empty">No bank login records yet.</div>') +
+    '<button class="btn" style="margin-top:10px" onclick="openBankForm(\'' + escJs(c.id) + '\')">+ Bank Login Add</button>';
 }
 function openBankForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
@@ -1785,16 +1890,16 @@ function openBankForm(caseId, idx) {
     sel('bk-bank', 'Bank', BANKS, b.bank || c.bank || BANKS[0]) +
     fld('bk-date', 'Login date', b.loginDate || todayIso(), 'date') +
     fld('bk-lan', 'LAN / Application No.', b.lan || c.lan || '') +
-    fld('bk-rm', 'Bank RM ka naam', b.rmName || '') +
+    fld('bk-rm', 'Bank RM name', b.rmName || '') +
     fld('bk-rmmob', 'RM mobile', b.rmMobile || '', 'tel') +
-    sel('bk-status', 'Sthiti', ['Login Hua', 'Query Aayi', 'Credit Mein', 'Sanction Hua', 'Reject Hua'], b.status || 'Login Hua') +
+    sel('bk-status', 'Sthiti', ['Login Hua', 'Query Aayi', 'In Credit', 'Sanction Hua', 'Reject Hua'], b.status || 'Login Hua') +
     txt('bk-query', 'Bank query (agar aayi ho)', b.query || '', true) +
     fld('bk-qdate', 'Query date', b.queryDate || '', 'date') +
-    fld('bk-rdate', 'Jawab bhejne ki date', b.queryReplyDate || '', 'date') +
-    txt('bk-reply', 'Query ka jawab', b.queryReply || '', true) +
+    fld('bk-rdate', 'Reply date', b.queryReplyDate || '', 'date') +
+    txt('bk-reply', 'Query reply', b.queryReply || '', true) +
     txt('bk-note', 'Note', b.note || '', true) + '</div>' +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveBankForm(\'' + escJs(caseId) + '\',' +
-    (idx == null ? 'null' : idx) + ')">Sheet Mein Save Karein</button>' +
+    (idx == null ? 'null' : idx) + ')">Save</button>' +
     '<button class="btn secondary" onclick="openCaseDetail(\'' + escJs(caseId) + '\',\'bank\')">Cancel</button></div>');
 }
 async function saveBankForm(caseId, idx) {
@@ -1824,10 +1929,10 @@ function caseSanctionHtml(c) {
     fld('sn-date', 'Sanction date', s.date || '', 'date') +
     fld('sn-roi', 'Byaaj dar ROI (%)', s.roi || c.roi || '', 'number') +
     fld('sn-tenure', 'Tenure (mahine)', s.tenure || c.tenure || '', 'number') +
-    fld('sn-emi', 'EMI (Rs.) — khaali chhodein to hisaab lagega', s.emi || c.emi || '', 'number') +
+    fld('sn-emi', 'EMI (Rs.) — leave blank to auto-calculate', s.emi || c.emi || '', 'number') +
     fld('sn-fee', 'Processing fee (Rs.)', s.fee || '', 'number') +
     txt('sn-terms', 'Sanction shartein / note', s.terms || '', true) + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveSanction(\'' + escJs(c.id) + '\')">Sheet Mein Save Karein</button></div>';
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveSanction(\'' + escJs(c.id) + '\')">Save</button></div>';
 }
 async function saveSanction(id) {
   var c = findCase(id); if (!c) return;
@@ -1842,7 +1947,7 @@ async function saveSanction(id) {
   }
   await saveCase(c, 'Sanction detail', c.id + ' • ' + fmtRs(amount));
   openCaseDetail(id, 'sanction');
-  toast('Sanction Sheet mein save ho raha hai. EMI: ' + fmtRs(emi));
+  toast('Sanction Saving. EMI: ' + fmtRs(emi));
 }
 function caseDisbHtml(c) {
   var d = c.disbursement || {};
@@ -1853,7 +1958,7 @@ function caseDisbHtml(c) {
       '<div class="muted small">DO Amount: ' + fmtRs(x.amount) + ' • Date: ' + esc(x.date || '—') +
       (x.fileName ? ' • File: ' + esc(x.fileName) : '') + (x.note ? ' • ' + esc(x.note) : '') + '</div>' +
       '<div class="row" style="margin-top:8px">' +
-      '<button class="btn small secondary" onclick="openDoForm(\'' + escJs(c.id) + '\',' + i + ')">Badlein</button>' +
+      '<button class="btn small secondary" onclick="openDoForm(\'' + escJs(c.id) + '\',' + i + ')">Edit</button>' +
       (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'DO record\',\'deleteDo\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
       '</div></div>';
   }).join('');
@@ -1861,20 +1966,20 @@ function caseDisbHtml(c) {
     fld('db-date', 'Disbursement date', d.date || c.disbursedDate || '', 'date') +
     fld('db-amount', 'Disbursed amount (Rs.)', d.disbursedAmount || c.disbursedAmount || '', 'number') +
     fld('db-do', 'DO amount (Rs.)', d.doAmount || '', 'number') +
-    fld('db-payment', 'Asal mein mila paisa (Rs.)', d.paymentAmount || '', 'number') +
-    sel('db-partial', 'Partial Payment hai?', [['no', 'Nahi — poora mila'], ['yes', 'Haan — kuch ruka hai']],
+    fld('db-payment', 'Amount actually received (Rs.)', d.paymentAmount || '', 'number') +
+    sel('db-partial', 'Partial payment?', [['no', 'No — received in full'], ['yes', 'Yes — some amount is held']],
         d.partial ? 'yes' : 'no') +
-    fld('db-holdreason', 'Rukne ki wajah (RC/insurance pending aadi)', d.holdReason || '') +
-    fld('db-releasedate', 'Chhutne ki sambhavit taarikh', d.releaseDate || '', 'date') +
+    fld('db-holdreason', 'Hold reason (e.g. RC/insurance pending)', d.holdReason || '') +
+    fld('db-releasedate', 'Expected release date', d.releaseDate || '', 'date') +
     txt('db-note', 'Note', d.note || '', true) + '</div>' +
-    (held > 0 ? '<div class="warn-box">Ruka hua paisa: <b>' + fmtRs(held) + '</b>' +
-      (d.holdReason ? ' • Wajah: ' + esc(d.holdReason) : '') +
-      (d.releaseDate ? ' • Sambhavit taarikh: ' + esc(d.releaseDate) : '') + '</div>' : '') +
-    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDisbursement(\'' + escJs(c.id) + '\')">Sheet Mein Save Karein</button></div>' +
+    (held > 0 ? '<div class="warn-box">Held amount: <b>' + fmtRs(held) + '</b>' +
+      (d.holdReason ? ' • Reason: ' + esc(d.holdReason) : '') +
+      (d.releaseDate ? ' • Expected date: ' + esc(d.releaseDate) : '') + '</div>' : '') +
+    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDisbursement(\'' + escJs(c.id) + '\')">Save</button></div>' +
     '<h3 style="margin-top:18px">Upload DO</h3>' +
-    '<p class="muted small">DO ki jaankari yahan likhein. Asli file (photo/PDF) bank/WhatsApp se aayi ho to uska naam likh dein — file Google Sheet mein nahi jaati, sirf record rehta hai.</p>' +
-    (dos || '<div class="empty">Abhi DO record nahi hai.</div>') +
-    '<button class="btn" style="margin-top:10px" onclick="openDoForm(\'' + escJs(c.id) + '\')">+ DO Jodein</button>';
+    '<p class="muted small">Enter DO details here. If the actual file (photo/PDF) came from the bank/WhatsApp, note its name — only the record is stored.</p>' +
+    (dos || '<div class="empty">No DO records yet.</div>') +
+    '<button class="btn" style="margin-top:10px" onclick="openDoForm(\'' + escJs(c.id) + '\')">+ DO Add</button>';
 }
 async function saveDisbursement(id) {
   var c = findCase(id); if (!c) return;
@@ -1884,11 +1989,11 @@ async function saveDisbursement(id) {
     releaseDate: val('db-releasedate'), note: val('db-note') };
   c.disbursedAmount = c.disbursement.disbursedAmount;
   c.disbursedDate = c.disbursement.date;
-  if (c.disbursement.disbursedAmount > 0 && stageIndex(c.stage) < stageIndex('Disbursement')) {
+  if (isActuallyDisbursed(c) && stageIndex(c.stage) < stageIndex('Disbursement')) {
     c.stage = 'Disbursement';
     caseHistory(c, 'Disbursement', 'Disbursed ' + fmtRs(c.disbursement.disbursedAmount));
   }
-  if (c.disbursement.disbursedAmount > 0 && !ensurePdd(c).items.length) {
+  if (isActuallyDisbursed(c) && !ensurePdd(c).items.length) {
     var due = new Date(); due.setDate(due.getDate() + 30);
     c.pdd.items = pddChecklist(c.product).map(function (name) {
       return { name: name, status: 'Pending', dueDate: due.toISOString().slice(0, 10),
@@ -1906,10 +2011,10 @@ function openDoForm(caseId, idx) {
     fld('do-amount', 'DO amount (Rs.)', x.amount || '', 'number') +
     fld('do-date', 'DO date', x.date || todayIso(), 'date') +
     sel('do-status', 'DO sthiti', ['Pending', 'Approved', 'Reject'], x.status || 'Pending') +
-    fld('do-file', 'File ka naam (photo/PDF)', x.fileName || '', 'text', true) +
+    fld('do-file', 'File name (photo/PDF)', x.fileName || '', 'text', true) +
     txt('do-note', 'Note', x.note || '', true) + '</div>' +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveDoForm(\'' + escJs(caseId) + '\',' +
-    (idx == null ? 'null' : idx) + ')">Sheet Mein Save Karein</button>' +
+    (idx == null ? 'null' : idx) + ')">Save</button>' +
     '<button class="btn secondary" onclick="openCaseDetail(\'' + escJs(caseId) + '\',\'disb\')">Cancel</button></div>');
 }
 async function saveDoForm(caseId, idx) {
@@ -1934,11 +2039,11 @@ function casePddHtml(c) {
   var today = todayIso();
   var ready = pddReadyForPayout(c);
   var html = ready
-    ? '<div class="ok-box"><b>PDD + OTC dono clear — ye case Payout ke liye taiyaar hai.</b></div>'
-    : '<div class="note-box">PDD ke saare item Cleared aur OTC Clear hoga tabhi case Payout ke liye taiyaar mana jayega.</div>';
+    ? '<div class="ok-box"><b>PDD + OTC both clear — this case is ready for payout.</b></div>'
+    : '<div class="note-box">The case is ready for payout only when all PDD items are Cleared and OTC is Clear.</div>';
   if (!pdd.items.length) {
-    html += '<div class="empty">PDD list abhi bani nahi hai (disbursement par apne aap banti hai).</div>' +
-      '<button class="btn" style="margin-top:10px" onclick="createPddList(\'' + escJs(c.id) + '\')">PDD List Banayein</button>';
+    html += '<div class="empty">PDD list not created yet (it is created automatically on disbursement).</div>' +
+      '<button class="btn" style="margin-top:10px" onclick="createPddList(\'' + escJs(c.id) + '\')">PDD List Create</button>';
   } else {
     html += pdd.items.map(function (i, idx) {
       var overdue = i.status !== 'Cleared' && i.dueDate && i.dueDate < today;
@@ -1947,8 +2052,8 @@ function casePddHtml(c) {
         '<span class="badge ' + (i.status === 'Cleared' ? '' : overdue ? 'red' : 'amber') + '">' + esc(i.status) +
         (overdue ? ' • ' + lateDays + ' din overdue' : '') + '</span></div>' +
         '<div class="muted small">Due: ' + esc(i.dueDate || '—') +
-        (i.receivedDate ? ' • Mila: ' + esc(i.receivedDate) : '') +
-        (i.sentDate ? ' • Bank ko bheja: ' + esc(i.sentDate) : '') +
+        (i.receivedDate ? ' • Received: ' + esc(i.receivedDate) : '') +
+        (i.sentDate ? ' • Sent to bank: ' + esc(i.sentDate) : '') +
         (i.clearedDate ? ' • Cleared: ' + esc(i.clearedDate) : '') + '</div>' +
         '<div class="row" style="margin-top:8px">' +
         '<select style="width:auto" onchange="updatePddStatus(\'' + escJs(c.id) + '\',' + idx + ',this.value)">' +
@@ -1960,14 +2065,14 @@ function casePddHtml(c) {
         '</div></div>';
     }).join('');
     html += '<div class="row"><input id="pdd-new" style="flex:1" placeholder="Naya PDD item naam">' +
-      '<button class="btn small" onclick="addPddItem(\'' + escJs(c.id) + '\')">PDD Item Jodein</button></div>';
+      '<button class="btn small" onclick="addPddItem(\'' + escJs(c.id) + '\')">PDD Item Add</button></div>';
   }
   html += '<h3 style="margin-top:16px">OTC Sthiti</h3><div class="form-grid">' +
     sel('otc-status', 'OTC', OTC_STATUSES, pdd.otcStatus || 'Pending') +
     fld('otc-date', 'OTC clear date', pdd.otcDate || '', 'date') +
     txt('otc-note', 'Follow-up note', pdd.note || '', true) + '</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveOtc(\'' + escJs(c.id) + '\')">OTC Save Karein</button>' +
-    waBtn(c.phone, 'Namaste ' + c.customerName + ' ji, aapke loan ke kuch document (PDD) baki hain. Kripya jald se jald office mein jama kar dein. — Wasurekha Property & Loans') +
+    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveOtc(\'' + escJs(c.id) + '\')">Save OTC</button>' +
+    waBtn(c.phone, 'Namaste ' + c.customerName + ' ji, some documents (PDD) for your loan are pending. Please submit them at our office at the earliest. — Wasurekha Property & Loans') +
     callBtn(c.phone) + '</div>';
   return html;
 }
@@ -2025,7 +2130,7 @@ async function saveOtc(id) {
   pdd.note = val('otc-note');
   await saveCase(c, 'OTC sthiti', c.id + ' • OTC ' + pdd.otcStatus);
   openCaseDetail(id, 'pdd');
-  if (pddReadyForPayout(c)) toast('PDD + OTC clear — case Payout ke liye taiyaar hai.');
+  if (pddReadyForPayout(c)) toast('PDD + OTC clear — case is ready for payout.');
 }
 function renderPdd() {
   var today = todayIso();
@@ -2039,8 +2144,8 @@ function renderPdd() {
     }
   });
   rows.sort(function (a, b) { return b.overdue - a.overdue; });
-  var html = '<h2>PDD / OTC Follow-up</h2><p class="muted">Disbursed case ke PDD item, due date aur OTC sthiti. Dono clear = Payout ke liye taiyaar.</p>';
-  if (!rows.length) return html + '<div class="empty">Abhi koi disbursed/PDD case nahi hai.</div>';
+  var html = '<h2>PDD / OTC Follow-up</h2><p class="muted">PDD items, due dates and OTC status for disbursed cases. Both clear = ready for payout.</p>';
+  if (!rows.length) return html + '<div class="empty">No disbursed/PDD cases yet.</div>';
   return html + rows.map(function (r) {
     var c = r.c, pdd = ensurePdd(c);
     return '<div class="list-item"><div class="row between"><div><b>' + esc(c.customerName) + '</b> ' +
@@ -2061,17 +2166,17 @@ function renderDocuments() {
     var pend = pendingDocs(c);
     return { c: c, total: docs.length, pend: pend };
   });
-  var html = '<h2>Document Checker</h2><p class="muted">Product-wise kagaz ki sthiti — Pending / Mila / Verified / Reject. Bank Login se pehle adhoore kagaz par chetaavni aati hai.</p>';
-  if (!rows.length) return html + '<div class="empty">Abhi koi case nahi hai.</div>';
+  var html = '<h2>Document Checker</h2><p class="muted">Product-wise document status — Pending / Received / Verified / Rejected. Incomplete documents are flagged before Bank Login.</p>';
+  if (!rows.length) return html + '<div class="empty">No cases yet.</div>';
   return html + rows.map(function (r) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(r.c.customerName) + '</b> ' +
       stageBadge(canonicalStage(r.c.stage)) +
       '<span class="badge ' + (r.pend.length ? 'amber' : '') + '">' +
       (r.total - r.pend.length) + '/' + r.total + ' document taiyaar</span>' +
       '<div class="muted small">' + esc(r.c.id) + ' • ' + esc(r.c.product || '') + '</div>' +
-      (r.pend.length ? '<div class="small">Baki: ' + r.pend.map(function (d) { return esc(d.name) + ' (' + esc(d.status) + ')'; }).join(', ') + '</div>' : '') +
+      (r.pend.length ? '<div class="small">Pending: ' + r.pend.map(function (d) { return esc(d.name) + ' (' + esc(d.status) + ')'; }).join(', ') + '</div>' : '') +
       '</div><div class="row">' + waBtn(r.c.phone) + callBtn(r.c.phone) +
-      '<button class="btn small" onclick="openCaseDetail(\'' + escJs(r.c.id) + '\',\'docs\')">Check Karein</button></div></div></div>';
+      '<button class="btn small" onclick="openCaseDetail(\'' + escJs(r.c.id) + '\',\'docs\')">Check</button></div></div></div>';
   }).join('');
 }
 function renderDisbursement() {
@@ -2079,10 +2184,10 @@ function renderDisbursement() {
     return disbAmount(c) > 0 || (c.doUploads && c.doUploads.length) ||
            stageIndex(c.stage) >= stageIndex('Sanction');
   });
-  var html = '<h2>Disbursement Tracker</h2><p class="muted">DO amount, mila paisa, partial payment aur hold ki wajah/taarikh.</p>';
-  if (!rows.length) return html + '<div class="empty">Abhi koi sanction/disbursement case nahi hai.</div>';
+  var html = '<h2>Disbursement Tracker</h2><p class="muted">DO amount, amount received, partial payment and hold reason/date.</p>';
+  if (!rows.length) return html + '<div class="empty">No sanction/disbursement cases yet.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Case</th><th>Customer</th><th>Bank</th>' +
-    '<th>Disbursed</th><th>DO / Mila / Ruka</th><th>Hold Wajah</th><th>DO Sthiti</th><th></th></tr>' +
+    '<th>Disbursed</th><th>DO / Received / Held</th><th>Hold Reason</th><th>DO Status</th><th></th></tr>' +
     rows.map(function (c) {
       var d = c.disbursement || {};
       var held = Math.max(0, (Number(d.doAmount) || 0) - (Number(d.paymentAmount) || 0));
@@ -2104,20 +2209,20 @@ function caseDpdHtml(c) {
   var bucket = dpdBucket(d.days);
   var html = '<div class="row"><span class="badge ' + (bucket === 'Regular' ? '' : bucket === '1-30' ? 'amber' : 'red') +
     '">Bucket: ' + esc(bucket) + (Number(d.days) > 0 ? ' • ' + esc(d.days) + ' din overdue' : '') + '</span>' +
-    waBtn(c.phone, 'Namaste ' + c.customerName + ' ji, aapki loan EMI baki hai. Kripya jald bhugtan karein taaki aapka record kharab na ho. — Wasurekha Property & Loans') +
+    waBtn(c.phone, 'Namaste ' + c.customerName + ' ji, your loan EMI is due. Please pay at the earliest to keep your record clean. — Wasurekha Property & Loans') +
     callBtn(c.phone) + '</div>' +
     '<div class="form-grid">' +
-    fld('dp-days', 'DPD din (kitne din overdue)', d.days || 0, 'number') +
-    sel('dp-status', 'Sthiti', ['Regular', 'DPD', 'Vaada Mila', 'Partial Bhugtan'], d.status || 'Regular') +
+    fld('dp-days', 'DPD days (days overdue)', d.days || 0, 'number') +
+    sel('dp-status', 'Sthiti', ['Regular', 'DPD', 'Promise received', 'Partial Bhugtan'], d.status || 'Regular') +
     fld('dp-emidate', 'EMI date', d.emiDate || '', 'date') +
     fld('dp-emiamt', 'EMI amount (Rs.)', d.emiAmount || (c.sanction && c.sanction.emi) || c.emi || '', 'number') +
     fld('dp-bounce', 'Bounce date', d.bounceDate || '', 'date') +
-    fld('dp-promise', 'Vaada taarikh (paisa kab denge)', d.promiseDate || '', 'date') +
+    fld('dp-promise', 'Promise date (when will they pay)', d.promiseDate || '', 'date') +
     fld('dp-next', 'Agla follow-up', d.nextFollowUp || '', 'date') +
-    fld('dp-impact', 'Payout par asar (rok/clawback note)', d.payoutImpact || '') +
+    fld('dp-impact', 'Payout impact (hold/clawback note)', d.payoutImpact || '') +
     txt('dp-bankquery', 'Bank query', d.bankQuery || '', true) +
-    txt('dp-bankreply', 'Bank query ka jawab', d.bankReply || '', true) + '</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDpd(\'' + escJs(c.id) + '\')">Sheet Mein Save Karein</button></div>' +
+    txt('dp-bankreply', 'Bank query reply', d.bankReply || '', true) + '</div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDpd(\'' + escJs(c.id) + '\')">Save</button></div>' +
     '<h3 style="margin-top:16px">Follow-up Note</h3>' +
     ((d.followUps || []).length ? d.followUps.map(function (f, i) {
       return '<div class="list-item"><div class="muted small">' + esc(f.at) + ' • ' + esc(f.by || '') +
@@ -2126,8 +2231,8 @@ function caseDpdHtml(c) {
     }).join('') : '<div class="muted">Abhi koi follow-up note nahi hai.</div>') +
     '<div class="form-grid"><div class="full"><label>Naya follow-up note (customer ne kya kaha)</label>' +
     '<textarea id="dp-note"></textarea></div>' +
-    fld('dp-note-promise', 'Vaada taarikh', '', 'date') + '</div>' +
-    '<button class="btn small" style="margin-top:8px" onclick="addDpdNote(\'' + escJs(c.id) + '\')">Note Jodein</button>';
+    fld('dp-note-promise', 'Promise date', '', 'date') + '</div>' +
+    '<button class="btn small" style="margin-top:8px" onclick="addDpdNote(\'' + escJs(c.id) + '\')">Note Add</button>';
   return html;
 }
 async function saveDpd(id) {
@@ -2144,7 +2249,7 @@ async function saveDpd(id) {
 }
 async function addDpdNote(id) {
   var c = findCase(id); var note = val('dp-note');
-  if (!c || !note) { toast('Note likhein.'); return; }
+  if (!c || !note) { toast('Please write a note.'); return; }
   if (!c.dpd) c.dpd = { days: 0, status: 'Regular', followUps: [] };
   if (!Array.isArray(c.dpd.followUps)) c.dpd.followUps = [];
   c.dpd.followUps.unshift({ at: nowStamp(), by: state.user.name, note: note, promiseDate: val('dp-note-promise') });
@@ -2163,19 +2268,19 @@ function renderDpd() {
   var dpdCases = visibleCases().filter(function (c) {
     return c.dpd && Number(c.dpd.days) > 0 && c.dpd.status !== 'Regular';
   });
-  var html = '<h2>DPD / Collection</h2><p class="muted">EMI atke case bucket ke hisaab se — 1-30, 31-60, 61-90, 90+ din.</p>' +
+  var html = '<h2>DPD / Collection</h2><p class="muted">Overdue EMI cases by bucket — 1-30, 31-60, 61-90, 90+ days.</p>' +
     '<div class="grid cards">' + buckets.map(function (b) {
       var n = dpdCases.filter(function (c) { return dpdBucket(c.dpd.days) === b; }).length;
       return statCard(n, b + ' din bucket', b === '1-30' ? 'saffron' : 'red');
     }).join('') + '</div>';
   if (!isPartner()) {
-    html += '<div class="card" style="margin-top:12px"><h3>Excel / CSV se DPD Chadhayein</h3>' +
-      '<p class="muted small">Bank ki Excel (.xlsx) ya CSV file chunein. File mein LAN, Mobile, Naam, DPD din, EMI Date wale column hon to case apne aap mil jayega. ' +
-      'File sirf is browser mein padhi jati hai, kahin upload nahi hoti.</p>' +
+    html += '<div class="card" style="margin-top:12px"><h3>Upload DPD from Excel / CSV</h3>' +
+      '<p class="muted small">Choose the bank Excel (.xlsx) or CSV file. If it has LAN, Mobile, Name, DPD days and EMI Date columns, cases will match automatically. ' +
+      'The file is read only in this browser and is not uploaded anywhere.</p>' +
       '<input type="file" id="dpd-file" accept=".csv,.tsv,.txt,.xlsx" onchange="handleDpdFile(this)">' +
       '<div id="dpd-import-result" style="margin-top:10px"></div></div>';
   }
-  if (!dpdCases.length) return html + '<div class="empty" style="margin-top:12px">Abhi koi DPD case nahi hai.</div>';
+  if (!dpdCases.length) return html + '<div class="empty" style="margin-top:12px">No DPD cases yet.</div>';
   dpdCases.sort(function (a, b) { return Number(b.dpd.days) - Number(a.dpd.days); });
   return html + '<div style="margin-top:12px">' + dpdCases.map(function (c) {
     var d = c.dpd;
@@ -2201,7 +2306,7 @@ async function readXlsxTable(arrayBuffer) {
   for (var i = bytes.length - 22; i >= 0 && i > bytes.length - 66000; i--) {
     if (u32(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error('xlsx nahi hai');
+  if (eocd < 0) throw new Error('is not an xlsx file');
   var count = u16(eocd + 10);
   var cdOff = u32(eocd + 16);
   var files = {};
@@ -2233,7 +2338,7 @@ async function readXlsxTable(arrayBuffer) {
     });
   }
   var sheetName = Object.keys(files).filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); }).sort()[0];
-  if (!sheetName) throw new Error('sheet nahi mili');
+  if (!sheetName) throw new Error('sheet not found');
   var sheetXml = await extract(sheetName);
   var doc = new DOMParser().parseFromString(sheetXml, 'text/xml');
   var table = [];
@@ -2263,28 +2368,28 @@ async function handleDpdFile(input) {
   var file = input.files && input.files[0];
   var box = $('dpd-import-result');
   if (!file) return;
-  box.innerHTML = '<span class="muted">File padh raha hoon...</span>';
+  box.innerHTML = '<span class="muted">Reading file...</span>';
   try {
     var table;
     if (/\.xlsx$/i.test(file.name)) table = await readXlsxTable(await file.arrayBuffer());
     else table = parseCsv(await file.text());
     var rows = dpdRowsFromTable(table);
-    if (!rows.length) { box.innerHTML = '<div class="warn-box">File mein DPD pankti nahi mili. Header mein LAN/Mobile/DPD column check karein.</div>'; return; }
+    if (!rows.length) { box.innerHTML = '<div class="warn-box">No DPD rows found in the file. Please check the LAN/Mobile/DPD columns in the header.</div>'; return; }
     var cases = visibleCases();
     var matched = [], unmatched = [];
     rows.forEach(function (r) {
       var c = matchDpdRow(cases, r);
       if (c) matched.push({ row: r, c: c }); else unmatched.push(r);
     });
-    box.innerHTML = '<div class="note-box">File mein ' + rows.length + ' pankti mili. <b>' + matched.length +
-      ' case mil gaye</b>, ' + unmatched.length + ' nahi mile.' +
-      (unmatched.length ? '<br>Nahi mile: ' + unmatched.slice(0, 8).map(function (r) {
+    box.innerHTML = '<div class="note-box">In the file, ' + rows.length + ' pankti mili. <b>' + matched.length +
+      ' case mil gaye</b>, ' + unmatched.length + ' not found.' +
+      (unmatched.length ? '<br>Not found: ' + unmatched.slice(0, 8).map(function (r) {
         return esc(r.name || r.lan || r.mobile || '?');
       }).join(', ') : '') + '</div>' +
-      (matched.length ? '<button class="btn" id="dpd-apply-btn">Mile Hue ' + matched.length + ' Case Par DPD Chadhayein</button>' : '');
+      (matched.length ? '<button class="btn" id="dpd-apply-btn">Mile Hue ' + matched.length + ' Cases — Apply DPD</button>' : '');
     var btn = $('dpd-apply-btn');
     if (btn) btn.onclick = async function () {
-      btn.disabled = true; btn.textContent = 'Sheet mein save ho raha hai...';
+      btn.disabled = true; btn.textContent = 'Saving...';
       var changed = [];
       matched.forEach(function (m) {
         var c = m.c;
@@ -2300,11 +2405,11 @@ async function handleDpdFile(input) {
         changed.push(c);
       });
       await persist({ cases: changed }, 'Excel se DPD chadhaya', changed.length + ' case');
-      toast(changed.length + ' case par DPD chadh gaya. Sheet mein save ho raha hai...');
+      toast(changed.length + ' case(s) updated with DPD. Saving...');
       renderSection();
     };
   } catch (e) {
-    box.innerHTML = '<div class="warn-box">File padh nahi paya. Excel file ko CSV mein save karke phir try karein.</div>';
+    box.innerHTML = '<div class="warn-box">Could not read the file. Please save the Excel file as CSV and try again.</div>';
   }
 }
 
@@ -2314,27 +2419,27 @@ function casePayoutHtml(c) {
   var grid = state.db.settings ? state.db.settings.payoutGrid : [];
   var pct = p.pct != null && p.pct !== '' ? p.pct : gridPct(grid, c.bank, c.product);
   var ready = pddReadyForPayout(c);
-  return (ready ? '<div class="ok-box">PDD + OTC clear — payout ke liye taiyaar.</div>'
-                : '<div class="note-box">Dhyaan dein: PDD/OTC abhi poora clear nahi hai. Payout atka reh sakta hai.</div>') +
+  return (ready ? '<div class="ok-box">PDD + OTC clear — ready for payout.</div>'
+                : '<div class="note-box">Note: PDD/OTC is not fully clear yet. Payout may be held.</div>') +
     '<div class="form-grid">' +
     fld('po-disb', 'Disbursed amount (Rs.)', disbAmount(c), 'number') +
-    fld('po-pct', 'Payout % (grid se: ' + pct + '%)', pct, 'number') +
+    fld('po-pct', 'Payout % (from grid: ' + pct + '%)', pct, 'number') +
     fld('po-tds', 'TDS %', p.tdsPct != null ? p.tdsPct : 2, 'number') +
     sel('po-status', 'Payout sthiti', ['Pending', 'Invoice Bana', 'Mila', 'Ruka Hua'], p.status || 'Pending') +
     fld('po-invoice', 'Invoice number', p.invoiceNo || '') +
     fld('po-invdate', 'Invoice date', p.invoiceDate || '', 'date') +
-    fld('po-paydate', 'Paisa milne ki date', p.paymentDate || '', 'date') +
+    fld('po-paydate', 'Payment received date', p.paymentDate || '', 'date') +
     fld('po-utr', 'UTR / Reference', p.utr || '') +
     fld('po-follow', 'Follow-up date', p.followUpDate || '', 'date') +
     txt('po-note', 'Follow-up note', p.note || '', true) + '</div>' +
     '<div id="po-calc" class="note-box"></div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn" onclick="savePayout(\'' + escJs(c.id) + '\')">Sheet Mein Save Karein</button></div>';
+    '<div class="row" style="margin-top:10px"><button class="btn" onclick="savePayout(\'' + escJs(c.id) + '\')">Save</button></div>';
 }
 function payoutCalcText() {
   var calc = payoutCalc(num('po-disb'), num('po-pct'), num('po-tds'));
   var el = $('po-calc');
   if (el) el.innerHTML = 'Gross payout: <b>' + fmtRs(calc.gross) + '</b> • TDS: ' + fmtRs(calc.tds) +
-    ' • Net milna chahiye: <b>' + fmtRs(calc.net) + '</b>';
+    ' • Net payable chahiye: <b>' + fmtRs(calc.net) + '</b>';
   return calc;
 }
 async function savePayout(id) {
@@ -2346,22 +2451,22 @@ async function savePayout(id) {
     note: val('po-note') };
   if (c.payout.status === 'Mila' && stageIndex(c.stage) < stageIndex('Payout')) {
     c.stage = 'Payout';
-    caseHistory(c, 'Payout', 'Payout mila ' + fmtRs(calc.net));
+    caseHistory(c, 'Payout', 'Payout received ' + fmtRs(calc.net));
   }
   await saveCase(c, 'Payout detail', c.id + ' • Net ' + fmtRs(calc.net) + ' • ' + c.payout.status);
   openCaseDetail(id, 'payout');
 }
 function renderPayout() {
-  if (!isAdmin()) return '<div class="empty">Payout sirf MD ko dikhta hai.</div>';
+  if (!isAdmin()) return '<div class="empty">Payout is visible to the MD only.</div>';
   var rows = visibleCases().filter(function (c) { return disbAmount(c) > 0 || c.payout; });
   var pending = rows.filter(function (c) { return !c.payout || c.payout.status === 'Pending' || c.payout.status === 'Ruka Hua'; });
   var pendingAmt = pending.reduce(function (s, c) { return s + Number((c.payout || {}).net || 0); }, 0);
   var html = '<h2>Payout / Khata</h2><div class="grid cards">' +
     statCard(pending.length, 'Payout pending case', 'maroon') +
-    statCard(fmtRsShort(pendingAmt), 'Kul pending net payout', 'saffron') +
-    statCard(rows.filter(function (c) { return c.payout && c.payout.status === 'Mila'; }).length, 'Payout mil gaya') +
+    statCard(fmtRsShort(pendingAmt), 'Total pending net payout', 'saffron') +
+    statCard(rows.filter(function (c) { return c.payout && c.payout.status === 'Mila'; }).length, 'Payout received') +
     '</div>';
-  if (!rows.length) return html + '<div class="empty" style="margin-top:12px">Abhi koi disbursed case nahi hai.</div>';
+  if (!rows.length) return html + '<div class="empty" style="margin-top:12px">No disbursed cases yet.</div>';
   return html + '<div class="card table-scroll" style="margin-top:12px"><table><tr><th>Case</th><th>Customer</th><th>Bank</th>' +
     '<th>Disbursed</th><th>%</th><th>Gross</th><th>TDS</th><th>Net</th><th>Sthiti</th><th>PDD/OTC</th><th></th></tr>' +
     rows.map(function (c) {
@@ -2370,7 +2475,7 @@ function renderPayout() {
         '<td>' + fmtRsShort(disbAmount(c)) + '</td><td>' + esc(p.pct != null ? p.pct + '%' : '—') + '</td>' +
         '<td>' + fmtRsShort(p.gross) + '</td><td>' + fmtRsShort(p.tds) + '</td><td><b>' + fmtRsShort(p.net) + '</b></td>' +
         '<td><span class="badge ' + (p.status === 'Mila' ? '' : 'amber') + '">' + esc(p.status || 'Hisaab nahi laga') + '</span></td>' +
-        '<td>' + (pddReadyForPayout(c) ? '<span class="badge">Taiyaar</span>' : '<span class="badge amber">Baki</span>') + '</td>' +
+        '<td>' + (pddReadyForPayout(c) ? '<span class="badge">Taiyaar</span>' : '<span class="badge amber">Pending</span>') + '</td>' +
         '<td><button class="btn small secondary" onclick="openCaseDetail(\'' + escJs(c.id) + '\',\'payout\')">Kholein</button></td></tr>';
     }).join('') + '</table></div>';
 }
@@ -2384,30 +2489,30 @@ async function saveSettings(action, detail) {
   renderSection();
 }
 function renderGrid() {
-  if (!isAdmin()) return '<div class="empty">Payout Grid sirf MD ko dikhta hai.</div>';
+  if (!isAdmin()) return '<div class="empty">Payout Grid is visible to the MD only.</div>';
   var grid = (state.db.settings && state.db.settings.payoutGrid) || [];
   var html = '<div class="row between"><h2>Payout Grid</h2>' +
-    '<button class="btn" onclick="openGridForm()">+ Grid Row Jodein</button></div>' +
-    '<p class="muted">Bank × Product ke hisaab se payout %. Case ke payout mein yahi % apne aap lagta hai. Grid badalne se purane case ka hisaab nahi badalta.</p>';
-  if (!grid.length) return html + '<div class="empty">Grid khaali hai. Bank-wise payout % jodein.</div>';
+    '<button class="btn" onclick="openGridForm()">+ Grid Row Add</button></div>' +
+    '<p class="muted">Payout % by Bank × Product. This % applies automatically to case payouts. Changing the grid does not change old cases.</p>';
+  if (!grid.length) return html + '<div class="empty">Grid is empty. Add bank-wise payout %.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Bank</th><th>Product</th><th>Payout %</th><th>Note</th><th></th></tr>' +
     grid.map(function (g, i) {
       return '<tr><td>' + esc(g.bank || 'Sab Bank') + '</td><td>' + esc(g.product || 'Sab Product') + '</td>' +
         '<td><b>' + esc(g.pct) + '%</b></td><td>' + esc(g.note || '') + '</td>' +
-        '<td><div class="row"><button class="btn small secondary" onclick="openGridForm(' + i + ')">Badlein</button>' +
+        '<td><div class="row"><button class="btn small secondary" onclick="openGridForm(' + i + ')">Edit</button>' +
         '<button class="btn small danger" onclick="confirmDelete(\'Grid row\',\'deleteGridRow\',\'\', ' + i + ')">Delete</button></div></td></tr>';
     }).join('') + '</table></div>';
 }
 function openGridForm(idx) {
   var grid = (state.db.settings && state.db.settings.payoutGrid) || [];
   var g = idx != null && grid[idx] ? grid[idx] : {};
-  openModal(modalHead(idx != null ? 'Grid Row Badlein' : 'Grid Row Jodein') + '<div class="form-grid">' +
+  openModal(modalHead(idx != null ? 'Grid Row Edit' : 'Grid Row Add') + '<div class="form-grid">' +
     sel('gr-bank', 'Bank', [['', 'Sab Bank']].concat(BANKS), g.bank || '') +
     sel('gr-product', 'Product', [['', 'Sab Product']].concat(PRODUCTS), g.product || '') +
     fld('gr-pct', 'Payout %', g.pct || '', 'number') +
     fld('gr-note', 'Note', g.note || '') + '</div>' +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveGridForm(' +
-    (idx == null ? 'null' : idx) + ')">Sheet Mein Save Karein</button>' +
+    (idx == null ? 'null' : idx) + ')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
 }
 async function saveGridForm(idx) {
@@ -2423,24 +2528,24 @@ async function deleteGridRow(_id, idx) {
   await saveSettings('Payout grid row delete', '');
 }
 function renderBusiness() {
-  if (!isAdmin()) return '<div class="empty">Business Details sirf MD ko dikhti hai.</div>';
+  if (!isAdmin()) return '<div class="empty">Business Details are visible to the MD only.</div>';
   var b = (state.db.settings && state.db.settings.business) || {};
-  return '<h2>Business Details</h2><p class="muted">Ye jaankari GST invoice par chhapegi.</p>' +
+  return '<h2>Business Details</h2><p class="muted">This information will be printed on the GST invoice.</p>' +
     '<div class="card"><div class="form-grid">' +
     fld('bz-name', 'Business naam', b.name || 'Wasurekha Property Solution') +
     fld('bz-legal', 'Legal naam', b.legalName || '') +
     fld('bz-pan', 'PAN', b.pan || '') +
     fld('bz-gst', 'GSTIN', b.gstin || '') +
-    fld('bz-bank', 'Bank naam (payout ke liye)', b.bankName || '') +
+    fld('bz-bank', 'Bank name (for payout)', b.bankName || '') +
     fld('bz-acct', 'Bank account number', b.accountNo || '') +
     fld('bz-ifsc', 'IFSC', b.ifsc || '') +
     fld('bz-mobile', 'Mobile', b.mobile || '', 'tel') +
     fld('bz-email', 'Email', b.email || '', 'email') +
     txt('bz-address', 'Address', b.address || '', true) + '</div>' +
-    '<button class="btn" style="margin-top:12px" onclick="saveBusiness()">Sheet Mein Save Karein</button></div>' +
+    '<button class="btn" style="margin-top:12px" onclick="saveBusiness()">Save</button></div>' +
     '<div class="card"><h3>MD Password Reset</h3>' +
-    '<p class="muted">Reset password asthayi hoga. Usse login karne par naya password rakhna zaroori hoga, tabhi LoanBox khulega.</p>' +
-    '<button class="btn secondary" onclick="openPasswordForm(\'admin\',\'' + escJs(state.user.id) + '\')">MD Password Reset Karein</button></div>';
+    '<p class="muted">The reset password is temporary. A new password must be set on login before LoanBox opens.</p>' +
+    '<button class="btn secondary" onclick="openPasswordForm(\'admin\',\'' + escJs(state.user.id) + '\')">Reset MD Password</button></div>';
 }
 async function saveBusiness() {
   if (!state.db.settings) state.db.settings = { payoutGrid: [], business: {}, invoices: [] };
@@ -2448,16 +2553,16 @@ async function saveBusiness() {
     gstin: val('bz-gst'), bankName: val('bz-bank'), accountNo: val('bz-acct'), ifsc: val('bz-ifsc'),
     mobile: val('bz-mobile'), email: val('bz-email'), address: val('bz-address') };
   await saveSettings('Business details badli', state.db.settings.business.name);
-  toast('Business details Sheet mein save ho rahi hai...');
+  toast('Saving business details...');
 }
 function renderInvoice() {
-  if (!isAdmin()) return '<div class="empty">GST Invoice sirf MD ko dikhta hai.</div>';
+  if (!isAdmin()) return '<div class="empty">GST Invoice is visible to the MD only.</div>';
   var ym = state.filters.invoiceMonth || todayIso().slice(0, 7);
   var open = invoiceWindowOpen();
   var monthCases = visibleCases().filter(function (c) { return inMonth(disbDate(c), ym) && disbAmount(c) > 0; });
   var byBank = {};
   monthCases.forEach(function (c) {
-    var bank = c.bank || 'Bank nahi chuna';
+    var bank = c.bank || 'Bank not selected';
     if (!byBank[bank]) byBank[bank] = { disbursed: 0, payout: 0, count: 0 };
     byBank[bank].disbursed += disbAmount(c);
     byBank[bank].payout += Number((c.payout || {}).gross || 0);
@@ -2466,35 +2571,35 @@ function renderInvoice() {
   var invoices = (state.db.settings && state.db.settings.invoices) || [];
   var html = '<div class="row between"><h2>GST Invoice</h2>' +
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.filters.invoiceMonth=this.value;renderSection()"></div>' +
-    (open ? '<div class="ok-box">Invoice banane ki khidki khuli hai — har mahine <b>2 se 10 taarikh</b> tak invoice banta hai.</div>'
-          : '<div class="warn-box">Invoice ki khidki band hai. Niyam: invoice sirf mahine ki <b>2 se 10 taarikh</b> ke beech banta hai. Hisaab abhi dekh sakte hain, invoice usi khidki mein banayein.</div>') +
-    '<h3>Mahine ka bank-wise hisaab (' + esc(ym) + ')</h3>';
+    (open ? '<div class="ok-box">Invoice window is open — invoices are created between the <b>2nd and 10th</b> of every month.</div>'
+          : '<div class="warn-box">Invoice window is closed. Invoices can be created only between the <b>2nd and 10th</b> of the month. You can view the calculation now and create the invoice in that window.</div>') +
+    '<h3>Bank-wise calculation for the month (' + esc(ym) + ')</h3>';
   var banks = Object.keys(byBank);
-  if (!banks.length) html += '<div class="empty">Is mahine koi disbursed case nahi hai.</div>';
+  if (!banks.length) html += '<div class="empty">No disbursed cases this month.</div>';
   else {
     html += '<div class="card table-scroll"><table><tr><th>Bank</th><th>Case</th><th>Disbursed</th><th>Payout (Gross)</th>' +
-      '<th>GST 18%</th><th>Kul</th><th>TDS 2%</th><th>Net Milna</th><th></th></tr>' +
+      '<th>GST 18%</th><th>Total</th><th>TDS 2%</th><th>Net Payable</th><th></th></tr>' +
       banks.map(function (bank) {
         var calc = gstInvoiceCalc(byBank[bank].payout, 18, 2);
         return '<tr><td>' + esc(bank) + '</td><td>' + byBank[bank].count + '</td>' +
           '<td>' + fmtRsShort(byBank[bank].disbursed) + '</td><td>' + fmtRs(calc.base) + '</td>' +
           '<td>' + fmtRs(calc.gst) + '</td><td>' + fmtRs(calc.total) + '</td><td>' + fmtRs(calc.tds) + '</td>' +
           '<td><b>' + fmtRs(calc.netPayable) + '</b></td>' +
-          '<td><button class="btn small" onclick="createInvoice(\'' + escJs(bank) + '\',\'' + escJs(ym) + '\')">Invoice Banayein</button></td></tr>';
+          '<td><button class="btn small" onclick="createInvoice(\'' + escJs(bank) + '\',\'' + escJs(ym) + '\')">Create Invoice</button></td></tr>';
       }).join('') + '</table></div>' +
-      '<p class="muted small">Payout gross case ke Payout hisse se aata hai. Jis case ka payout hisaab nahi laga, uska payout 0 dikhega — pehle Payout mein hisaab lagayein.</p>';
+      '<p class="muted small">Payout gross comes from the case Payout section. Cases without a payout calculation will show 0 — calculate payout first.</p>';
   }
-  html += '<h3 style="margin-top:16px">Bane Hue Invoice</h3>';
-  if (!invoices.length) html += '<div class="empty">Abhi koi invoice nahi bana hai.</div>';
+  html += '<h3 style="margin-top:16px">Created Invoices</h3>';
+  if (!invoices.length) html += '<div class="empty">No invoices created yet.</div>';
   else html += invoices.map(function (inv, i) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(inv.number) + '</b> • ' + esc(inv.bank) +
       ' <span class="badge ' + (inv.status === 'Mila' ? '' : 'amber') + '">' + esc(inv.status || 'Pending') + '</span>' +
-      '<div class="muted small">' + esc(inv.date) + ' • Mahina ' + esc(inv.month) + ' • Kul ' + fmtRs(inv.total) +
-      ' • Net milna ' + fmtRs(inv.netPayable) +
-      (inv.paymentDate ? ' • Paisa mila: ' + esc(inv.paymentDate) : '') +
+      '<div class="muted small">' + esc(inv.date) + ' • Month ' + esc(inv.month) + ' • Total ' + fmtRs(inv.total) +
+      ' • Net payable ' + fmtRs(inv.netPayable) +
+      (inv.paymentDate ? ' • Paid on: ' + esc(inv.paymentDate) : '') +
       (inv.query ? ' • Query: ' + esc(inv.query) : '') + '</div></div>' +
       '<div class="row"><button class="btn small secondary" onclick="printInvoice(' + i + ')">Print / Download</button>' +
-      '<button class="btn small secondary" onclick="openInvoiceForm(' + i + ')">Badlein</button>' +
+      '<button class="btn small secondary" onclick="openInvoiceForm(' + i + ')">Edit</button>' +
       '<button class="btn small danger" onclick="confirmDelete(\'Invoice ' + escJs(inv.number) + '\',\'deleteInvoice\',\'\',' + i + ')">Delete</button>' +
       '</div></div></div>';
   }).join('');
@@ -2502,9 +2607,9 @@ function renderInvoice() {
 }
 async function createInvoice(bank, ym) {
   if (!invoiceWindowOpen() &&
-      !confirm('Invoice ki khidki (2–10 taarikh) abhi band hai. Phir bhi invoice banayein?')) return;
+      !confirm('The invoice window (2nd–10th) is closed. Create the invoice anyway?')) return;
   var monthCases = visibleCases().filter(function (c) {
-    return inMonth(disbDate(c), ym) && disbAmount(c) > 0 && (c.bank || 'Bank nahi chuna') === bank;
+    return inMonth(disbDate(c), ym) && disbAmount(c) > 0 && (c.bank || 'Bank not selected') === bank;
   });
   var payoutGross = monthCases.reduce(function (s, c) { return s + Number((c.payout || {}).gross || 0); }, 0);
   var calc = gstInvoiceCalc(payoutGross, 18, 2);
@@ -2519,15 +2624,15 @@ async function createInvoice(bank, ym) {
     status: 'Pending', paymentDate: '', query: '', caseIds: monthCases.map(function (c) { return c.id; })
   });
   await saveSettings('GST invoice bana', number + ' • ' + bank + ' • ' + fmtRs(calc.total));
-  toast('Invoice ' + number + ' ban gaya. Sheet mein save ho raha hai...');
+  toast('Invoice ' + number + ' created. Saving...');
 }
 function openInvoiceForm(idx) {
   var inv = state.db.settings.invoices[idx];
-  openModal(modalHead('Invoice Badlein — ' + inv.number) + '<div class="form-grid">' +
+  openModal(modalHead('Edit Invoice — ' + inv.number) + '<div class="form-grid">' +
     sel('iv-status', 'Sthiti', ['Pending', 'Bheja', 'Mila', 'Query Aayi'], inv.status || 'Pending') +
-    fld('iv-paydate', 'Paisa milne ki date', inv.paymentDate || '', 'date') +
+    fld('iv-paydate', 'Payment received date', inv.paymentDate || '', 'date') +
     txt('iv-query', 'Query / note', inv.query || '', true) + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveInvoiceForm(' + idx + ')">Sheet Mein Save Karein</button>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveInvoiceForm(' + idx + ')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
 }
 async function saveInvoiceForm(idx) {
@@ -2540,34 +2645,83 @@ async function deleteInvoice(_id, idx) {
   var removed = state.db.settings.invoices.splice(idx, 1)[0];
   await saveSettings('Invoice delete kiya', removed && removed.number);
 }
+
+function amountInWords(num) {
+  num = Math.round(Number(num) || 0);
+  if (!num) return 'Zero Rupees Only';
+  var ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  var tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  function two(n) { return n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : ''); }
+  function three(n) { return (n >= 100 ? ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 ? two(n % 100) : ''); }
+  var parts = [];
+  var crore = Math.floor(num / 10000000), lakh = Math.floor(num % 10000000 / 100000),
+      thousand = Math.floor(num % 100000 / 1000), rest = num % 1000;
+  if (crore) parts.push(two(crore) + ' Crore');
+  if (lakh) parts.push(two(lakh) + ' Lakh');
+  if (thousand) parts.push(two(thousand) + ' Thousand');
+  if (rest) parts.push(three(rest));
+  return parts.join(' ') + ' Rupees Only';
+}
+function invoiceHtml(inv, b) {
+  b = b || {};
+  var row = function (label, val, bold) {
+    return '<tr><td' + (bold ? ' style="font-weight:700"' : '') + '>' + label + '</td>' +
+      '<td class="r"' + (bold ? ' style="font-weight:700"' : '') + '>' + val + '</td></tr>';
+  };
+  return '<div class="inv">' +
+    '<div class="inv-head"><div><div class="inv-brand">WASUREKHA</div>' +
+    '<div class="inv-tag">PROPERTY &amp; LOANS</div>' +
+    '<div class="inv-small">' + esc(b.name || 'Wasurekha Property Solution') + '<br>' +
+    esc(b.address || 'Mahaveer Market, Jawahar Road, Amravati - 444601') +
+    (b.gstin ? '<br>GSTIN: ' + esc(b.gstin) : '') + (b.pan ? ' &nbsp;|&nbsp; PAN: ' + esc(b.pan) : '') +
+    (b.phone ? '<br>Phone: ' + esc(b.phone) : '') + (b.email ? ' &nbsp;|&nbsp; ' + esc(b.email) : '') +
+    '</div></div><div class="inv-title">TAX INVOICE<div class="inv-small" style="text-align:right">' +
+    'Invoice No: <b>' + esc(inv.number) + '</b><br>Date: ' + esc(inv.date) +
+    '<br>Period: ' + esc(inv.month) + '</div></div></div>' +
+    '<div class="inv-bill"><div class="inv-small" style="color:#64748b;font-weight:700">BILLED TO</div>' +
+    '<b>' + esc(inv.bank) + '</b></div>' +
+    '<table><tr><th style="width:70%">Description</th><th class="r">Amount</th></tr>' +
+    row('Loan sourcing commission' + (inv.disbursed ? ' (on disbursement of ' + fmtRs(inv.disbursed) + ')' : ''), fmtRs(inv.base)) +
+    row('CGST @ 9%', fmtRs(inv.cgst)) +
+    row('SGST @ 9%', fmtRs(inv.sgst)) +
+    row('Total', fmtRs(inv.total), true) +
+    row('Less: TDS @ 2%', '- ' + fmtRs(inv.tds)) +
+    row('Net Payable', fmtRs(inv.netPayable), true) +
+    '</table>' +
+    '<p class="inv-small" style="margin-top:10px"><b>Amount in words:</b> ' + esc(amountInWords(inv.netPayable)) + '</p>' +
+    (b.bankName ? '<p class="inv-small"><b>Payment details:</b> ' + esc(b.bankName) +
+      (b.accountNo ? ' &nbsp;|&nbsp; A/c: ' + esc(b.accountNo) : '') +
+      (b.ifsc ? ' &nbsp;|&nbsp; IFSC: ' + esc(b.ifsc) : '') + '</p>' : '') +
+    '<div class="inv-sign"><div class="inv-small">This is a computer-generated invoice.</div>' +
+    '<div style="text-align:right"><div style="margin-top:36px;border-top:1px solid #17233b;padding-top:4px" class="inv-small">' +
+    'For Wasurekha Property Solution<br><b>Authorised Signatory</b></div></div></div></div>';
+}
+var INVOICE_CSS = 'body{font-family:Arial,Helvetica,sans-serif;margin:36px;color:#17233b}' +
+  '.inv{max-width:760px;margin:0 auto;border:1px solid #d7dee8;border-radius:10px;padding:22px;box-sizing:border-box}' +
+  '.inv-head{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #0b7a55;padding-bottom:16px}' +
+  '.inv-brand{font-size:26px;font-weight:900;color:#12284b;letter-spacing:.04em}' +
+  '.inv-tag{font-size:12px;font-weight:800;color:#7a1f2b;letter-spacing:.22em;margin:2px 0 8px}' +
+  '.inv-title{font-size:20px;font-weight:900;color:#0b7a55;text-align:right}' +
+  '.inv-small{font-size:12.5px;color:#334155;line-height:1.55}' +
+  '.inv-bill{background:#f4f6f9;border-radius:8px;padding:12px 14px;margin:16px 0}' +
+  'table{width:100%;border-collapse:collapse;font-size:13.5px;table-layout:fixed}td,th{word-break:break-word}' +
+  'td,th{border:1px solid #d7dee8;padding:9px 10px;text-align:left}th{background:#12284b;color:#fff}' +
+  '.r{text-align:right}.inv-sign{display:flex;justify-content:space-between;align-items:flex-end;margin-top:28px}' +
+  '@media print{body{margin:0}.inv{border:0}}';
 function printInvoice(idx) {
   var inv = state.db.settings.invoices[idx];
   var b = (state.db.settings && state.db.settings.business) || {};
   var w = window.open('', '_blank');
-  if (!w) { toast('Print window nahi khula. Browser mein popup allow karein.'); return; }
-  w.document.write('<html><head><title>' + esc(inv.number) + '</title>' +
-    '<style>body{font-family:Arial,sans-serif;margin:40px;color:#17233b}table{width:100%;border-collapse:collapse}' +
-    'td,th{border:1px solid #999;padding:8px;text-align:left}.r{text-align:right}</style></head><body>' +
-    '<h2>' + esc(b.name || 'Wasurekha Property Solution') + '</h2>' +
-    '<p>' + esc(b.address || 'Amravati') + (b.gstin ? '<br>GSTIN: ' + esc(b.gstin) : '') +
-    (b.pan ? ' • PAN: ' + esc(b.pan) : '') + '</p>' +
-    '<h3>Tax Invoice — ' + esc(inv.number) + '</h3>' +
-    '<p>Bank: ' + esc(inv.bank) + ' • Mahina: ' + esc(inv.month) + ' • Taarikh: ' + esc(inv.date) + '</p>' +
-    '<table><tr><th>Vivaran</th><th class="r">Rakam</th></tr>' +
-    '<tr><td>Loan sourcing commission (disbursed ' + fmtRs(inv.disbursed) + ' par)</td><td class="r">' + fmtRs(inv.base) + '</td></tr>' +
-    '<tr><td>CGST 9%</td><td class="r">' + fmtRs(inv.cgst) + '</td></tr>' +
-    '<tr><td>SGST 9%</td><td class="r">' + fmtRs(inv.sgst) + '</td></tr>' +
-    '<tr><td><b>Kul</b></td><td class="r"><b>' + fmtRs(inv.total) + '</b></td></tr>' +
-    '<tr><td>TDS 2% (katauti)</td><td class="r">- ' + fmtRs(inv.tds) + '</td></tr>' +
-    '<tr><td><b>Net milna</b></td><td class="r"><b>' + fmtRs(inv.netPayable) + '</b></td></tr></table>' +
-    (b.bankName ? '<p>Bank: ' + esc(b.bankName) + ' • A/c: ' + esc(b.accountNo || '') + ' • IFSC: ' + esc(b.ifsc || '') + '</p>' : '') +
-    '<p style="margin-top:40px">Hastakshar: ____________________</p>' +
+  if (!w) { toast('Print window did not open. Please allow popups in the browser.'); return; }
+  w.document.write('<html><head><title>' + esc(inv.number) + '</title><style>' + INVOICE_CSS +
+    '</style></head><body>' + invoiceHtml(inv, b) +
     '<script>window.print()<\/script></body></html>');
   w.document.close();
 }
 function caseTimelineHtml(c) {
   var hist = Array.isArray(c.history) ? c.history : [];
-  if (!hist.length) return '<div class="empty">Abhi timeline khaali hai.</div>';
+  if (!hist.length) return '<div class="empty">Timeline is empty.</div>';
   return '<div class="timeline">' + hist.map(function (h) {
     return '<div><b>' + esc(h.stage || '') + '</b> <span class="muted small">' + esc(h.at || '') +
       (h.by ? ' • ' + esc(h.by) : '') + '</span>' +
@@ -2612,10 +2766,10 @@ function renderPerformance() {
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.filters.perfMonth=this.value;renderSection()"></div>' +
     (isAdmin() ? '' : '<p class="muted">Aapko sirf apni performance dikhti hai.</p>');
   var rows = performanceRows(ym);
-  if (!rows.length) return html + '<div class="empty">Koi staff record nahi hai.</div>';
+  if (!rows.length) return html + '<div class="empty">No staff records.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Staff</th><th>Department</th><th>Case Punch</th>' +
     '<th>Bank Login</th><th>Sanction</th><th>Disbursed</th><th>Disbursed Amount</th><th>Rejected</th>' +
-    '<th>Conversion</th><th>PDD Baki</th><th>DPD</th></tr>' +
+    '<th>Conversion</th><th>PDD Pending</th><th>DPD</th></tr>' +
     rows.map(function (r) {
       return '<tr><td><b>' + esc(r.staff.name) + '</b><div class="muted small">' + esc(r.staff.id) + '</div></td>' +
         '<td>' + esc(normalizeDept(r.staff.dept) || '—') + '</td><td>' + r.punched + '</td><td>' + r.bankLogin + '</td>' +
@@ -2632,26 +2786,26 @@ function renderDaily() {
   })[0];
   var html = '<h2>Daily Reporting</h2>';
   if (isStaff()) {
-    html += '<div class="card"><h3>Aaj ki report (' + esc(today) + ')</h3>' +
-      (myReport ? '<div class="ok-box">Aaj ki report bhar chuki hai. Badalna ho to neeche badal kar phir save karein.</div>' : '') +
+    html += '<div class="card"><h3>Today’s report (' + esc(today) + ')</h3>' +
+      (myReport ? '<div class="ok-box">Today’s report is already filled. To change it, edit below and save again.</div>' : '') +
       '<div class="form-grid">' +
-      fld('dr-calls', 'Kitni call ki', myReport ? myReport.calls : '', 'number') +
-      fld('dr-leads', 'Kitni nayi lead', myReport ? myReport.leads : '', 'number') +
-      fld('dr-cases', 'Kitne case punch', myReport ? myReport.cases : '', 'number') +
-      fld('dr-docs', 'Kitne document mile', myReport ? myReport.documents : '', 'number') +
-      fld('dr-visits', 'Kitni visit / meeting', myReport ? myReport.visits : '', 'number') +
-      txt('dr-note', 'Aaj ka kaam / kal ka plan', myReport ? myReport.note : '', true) + '</div>' +
-      '<button class="btn" style="margin-top:12px" onclick="saveDailyReport()">Report Sheet Mein Save Karein</button></div>';
+      fld('dr-calls', 'Calls made', myReport ? myReport.calls : '', 'number') +
+      fld('dr-leads', 'New leads', myReport ? myReport.leads : '', 'number') +
+      fld('dr-cases', 'Cases punched', myReport ? myReport.cases : '', 'number') +
+      fld('dr-docs', 'Documents received', myReport ? myReport.documents : '', 'number') +
+      fld('dr-visits', 'Visits / meetings', myReport ? myReport.visits : '', 'number') +
+      txt('dr-note', 'Today’s work / tomorrow’s plan', myReport ? myReport.note : '', true) + '</div>' +
+      '<button class="btn" style="margin-top:12px" onclick="saveDailyReport()">Report Save</button></div>';
   }
   if (isAdmin()) {
     var todays = state.db.daily.filter(function (d) { return d.date === today; });
     var activeStaff = state.db.staff.filter(function (s) { return s.active !== false; });
-    html += '<div class="card" style="margin-top:12px"><h3>Aaj kisne report bhari (' + esc(today) + ')</h3>' +
+    html += '<div class="card" style="margin-top:12px"><h3>Who filled the report today (' + esc(today) + ')</h3>' +
       '<div class="table-scroll"><table><tr><th>Staff</th><th>Department</th><th>Report</th><th>Call</th><th>Lead</th><th>Case</th><th>Document</th><th>Visit</th><th>Note</th></tr>' +
       activeStaff.map(function (s) {
         var r = todays.filter(function (d) { return String(d.staffId) === String(s.id); })[0];
         return '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(normalizeDept(s.dept) || '—') + '</td>' +
-          '<td>' + (r ? '<span class="badge">Bhari</span>' : '<span class="badge red">Nahi bhari</span>') + '</td>' +
+          '<td>' + (r ? '<span class="badge">Filled</span>' : '<span class="badge red">Not filled</span>') + '</td>' +
           '<td>' + (r ? esc(r.calls) : '—') + '</td><td>' + (r ? esc(r.leads) : '—') + '</td>' +
           '<td>' + (r ? esc(r.cases) : '—') + '</td><td>' + (r ? esc(r.documents) : '—') + '</td>' +
           '<td>' + (r ? esc(r.visits) : '—') + '</td><td>' + (r ? esc(r.note || '') : '') + '</td></tr>';
@@ -2660,8 +2814,8 @@ function renderDaily() {
   var history = (isAdmin() ? state.db.daily : state.db.daily.filter(function (d) {
     return String(d.staffId) === String(state.user.id);
   })).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 60);
-  html += '<h3 style="margin-top:16px">Pichhli Reports</h3>';
-  if (!history.length) html += '<div class="empty">Abhi koi report nahi hai.</div>';
+  html += '<h3 style="margin-top:16px">Previous Reports</h3>';
+  if (!history.length) html += '<div class="empty">No reports yet.</div>';
   else html += history.map(function (d) {
     return '<div class="list-item"><b>' + esc(d.staffName || staffName(d.staffId)) + '</b> • ' + esc(d.date) +
       '<div class="muted small">Call ' + esc(d.calls) + ' • Lead ' + esc(d.leads) + ' • Case ' + esc(d.cases) +
@@ -2685,7 +2839,7 @@ async function saveDailyReport() {
   rec.documents = num('dr-docs'); rec.visits = num('dr-visits'); rec.note = val('dr-note');
   touchRecord(rec);
   await persist({ daily: [rec] }, 'Daily report bhari', state.user.name + ' • ' + today);
-  toast('Aaj ki report Sheet mein save ho rahi hai...');
+  toast('Saving today’s report...');
   renderSection();
 }
 async function deleteDaily(id) {
@@ -2699,51 +2853,51 @@ async function deleteDaily(id) {
 
 /* ---------------- Staff / DSA Management (sirf MD) ---------------- */
 function renderStaff() {
-  if (!isAdmin()) return '<div class="empty">Staff Management sirf MD ko dikhta hai.</div>';
+  if (!isAdmin()) return '<div class="empty">Staff Management is visible to the MD only.</div>';
   var html = '<div class="row between"><h2>Staff Management</h2>' +
-    '<button class="btn" onclick="openStaffForm()">+ Staff Jodein</button></div>' +
-    '<p class="muted">Chhah department: ' + DEPARTMENTS.join(', ') + '. Staff ko sirf apne department ki lead/case dikhti hai.</p>';
-  if (!state.db.staff.length) return html + '<div class="empty">Abhi koi staff nahi hai.</div>';
+    '<button class="btn" onclick="openStaffForm()">+ Staff Add</button></div>' +
+    '<p class="muted">Chhah department: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases.</p>';
+  if (!state.db.staff.length) return html + '<div class="empty">No staff yet.</div>';
   return html + state.db.staff.map(function (s) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(s.name) + '</b> ' +
-      '<span class="badge navy">' + esc(normalizeDept(s.dept) || 'Department nahi laga') + '</span> ' +
+      '<span class="badge navy">' + esc(normalizeDept(s.dept) || 'No department') + '</span> ' +
       (s.active === false ? '<span class="badge red">Band</span>' : '<span class="badge">Chalu</span>') +
-      (s.mustChangePassword ? ' <span class="badge amber">Pehla password badalna baki</span>' : '') +
+      (s.mustChangePassword ? ' <span class="badge amber">Pehla password badalna pending</span>' : '') +
       '<div class="muted small">ID: ' + esc(s.id) + (s.mobile ? ' • ' + esc(s.mobile) : '') + '</div></div>' +
       '<div class="row">' + waBtn(s.mobile) +
-      '<button class="btn small secondary" onclick="openStaffForm(\'' + escJs(s.id) + '\')">Badlein</button>' +
-      '<button class="btn small secondary" onclick="openPasswordForm(\'staff\',\'' + escJs(s.id) + '\')">Password Badlein</button>' +
+      '<button class="btn small secondary" onclick="openStaffForm(\'' + escJs(s.id) + '\')">Edit</button>' +
+      '<button class="btn small secondary" onclick="openPasswordForm(\'staff\',\'' + escJs(s.id) + '\')">Change Password</button>' +
       '<button class="btn small warn" onclick="toggleStaffActive(\'' + escJs(s.id) + '\')">' +
-        (s.active === false ? 'Chalu Karein' : 'Band Karein') + '</button>' +
+        (s.active === false ? 'Chalu ' : 'Close') + '</button>' +
       '<button class="btn small danger" onclick="confirmDelete(\'Staff: ' + escJs(s.name) + '\',\'deleteStaff\',\'' + escJs(s.id) + '\')">Delete</button>' +
       '</div></div></div>';
   }).join('');
 }
 function openStaffForm(id) {
   var s = id ? state.db.staff.filter(function (x) { return String(x.id) === String(id); })[0] : null;
-  openModal(modalHead(s ? 'Staff Badlein' : 'Staff Jodein') + '<div class="form-grid">' +
+  openModal(modalHead(s ? 'Staff Edit' : 'Staff Add') + '<div class="form-grid">' +
     fld('stf-name', 'Naam *', s ? s.name : '') +
-    fld('stf-id', 'Staff ID * (login ke liye)', s ? s.id : '') +
+    fld('stf-id', 'Staff ID * (for login)', s ? s.id : '') +
     sel('stf-dept', 'Department', DEPARTMENTS, s ? normalizeDept(s.dept) : DEPARTMENTS[0]) +
     fld('stf-mobile', 'Mobile', s ? s.mobile : '', 'tel') +
-    (s ? '' : fld('stf-pwd', 'Pehla password * (kam se kam 6 akshar)', '', 'text')) +
+    (s ? '' : fld('stf-pwd', 'First password * (at least 6 characters)', '', 'text')) +
     '</div>' + (s
-      ? '<p class="muted small">Password badalna ho to "Password Badlein" button use karein. Reset ke baad staff ko pehle login par naya password rakhna zaroori hoga.</p>'
-      : '<p class="muted small">Ye asthayi password hai. Staff pehle login par naya password rakhega, tabhi LoanBox khulega.</p>') +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveStaffForm(\'' + escJs(id || '') + '\')">Sheet Mein Save Karein</button>' +
+      ? '<p class="muted small">Use the "Change Password" button to change a password. After a reset, staff must set a new password on first login.</p>'
+      : '<p class="muted small">This is a temporary password. Staff must set a new password on first login before LoanBox opens.</p>') +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveStaffForm(\'' + escJs(id || '') + '\')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
   if (s) $('stf-id').disabled = true;
 }
 async function saveStaffForm(id) {
   var name = val('stf-name'), staffId = val('stf-id');
-  if (!name || !staffId) { toast('Naam aur Staff ID likhein.'); return; }
+  if (!name || !staffId) { toast('Please enter name and Staff ID.'); return; }
   var s = id ? state.db.staff.filter(function (x) { return String(x.id) === String(id); })[0] : null;
   if (!s) {
     if (state.db.staff.some(function (x) { return String(x.id).toLowerCase() === staffId.toLowerCase(); })) {
-      toast('Ye Staff ID pehle se hai. Doosri ID dein.'); return;
+      toast('This Staff ID already exists. Please use another ID.'); return;
     }
     var pwd = val('stf-pwd');
-    if (!pwd || pwd.length < 6) { toast('Password kam se kam 6 akshar ka rakhein.'); return; }
+    if (!pwd || pwd.length < 6) { toast('Password must be at least 6 characters.'); return; }
     s = { id: staffId, active: true, version: 0, passwordHash: await hashPassword(pwd),
           mustChangePassword: true };
     state.db.staff.push(s);
@@ -2753,10 +2907,10 @@ async function saveStaffForm(id) {
   closeModal();
   var staffSaveOut = await persist({ staff: [s] }, id ? 'Staff badla' : 'Staff joda', s.name + ' • ' + s.dept, true);
   if (staffSaveOut && staffSaveOut.ok && !saveQueue.length) {
-    toast(id ? 'Staff Sheet mein save ho gaya.'
-      : 'Staff Sheet mein save ho gaya. Pehle login par use naya password rakhna zaroori hoga.');
+    toast(id ? 'Staff Saved.'
+      : 'Staff saved. They must set a new password on first login.');
   } else {
-    toast('Staff Sheet mein save nahi hua hai — laal patti se dobara koshish karein.');
+    toast('Staff could not be saved — please retry from the red bar.');
   }
   renderSection();
 }
@@ -2777,24 +2931,24 @@ async function deleteStaff(id) {
   renderSection();
 }
 function renderDsa() {
-  if (!isAdmin()) return '<div class="empty">DSA Management sirf MD ko dikhta hai.</div>';
+  if (!isAdmin()) return '<div class="empty">DSA Management is visible to the MD only.</div>';
   var html = '<h2>DSA Partner Management</h2>' +
-    '<p class="muted">DSA registration website se hota hai; Partner ID certificate wali hi rehti hai. DSA login karke sirf apne case dekhta hai.</p>';
-  if (!state.db.partners.length) return html + '<div class="empty">Abhi koi DSA partner nahi hai.</div>';
+    '<p class="muted">DSA registration happens on the website; the Partner ID matches the certificate. A DSA sees only their own cases after login.</p>';
+  if (!state.db.partners.length) return html + '<div class="empty">No DSA partners yet.</div>';
   return html + state.db.partners.map(function (p) {
     var myCases = visibleCases().filter(function (c) { return String(c.partnerCode) === String(p.code); });
     var disbursed = myCases.filter(function (c) { return disbAmount(c) > 0; });
     return '<div class="list-item"><div class="row between"><div><b>' + esc(p.businessName) + '</b> ' +
       '<span class="badge ' + (p.status === 'Suspended' ? 'red' : '') + '">' + esc(p.status || 'Approved') + '</span>' +
-      (p.mustChangePassword ? ' <span class="badge amber">Pehla password badalna baki</span>' : '') +
+      (p.mustChangePassword ? ' <span class="badge amber">Pehla password badalna pending</span>' : '') +
       '<div class="muted small">Partner ID: ' + esc(p.code) + (p.city ? ' • ' + esc(p.city) : '') +
       (p.mobile ? ' • ' + esc(p.mobile) : '') + (p.gst ? ' • ' + esc(p.gst) : '') +
       ' • Case: ' + myCases.length + ' (Disbursed ' + disbursed.length + ')</div></div>' +
       '<div class="row">' + waBtn(p.mobile) + callBtn(p.mobile) +
-      '<button class="btn small secondary" onclick="openPartnerForm(\'' + escJs(p.code) + '\')">Badlein</button>' +
-      '<button class="btn small secondary" onclick="openPasswordForm(\'partner\',\'' + escJs(p.code) + '\')">Password Badlein</button>' +
+      '<button class="btn small secondary" onclick="openPartnerForm(\'' + escJs(p.code) + '\')">Edit</button>' +
+      '<button class="btn small secondary" onclick="openPasswordForm(\'partner\',\'' + escJs(p.code) + '\')">Change Password</button>' +
       '<button class="btn small warn" onclick="togglePartnerActive(\'' + escJs(p.code) + '\')">' +
-        (p.status === 'Suspended' ? 'Chalu Karein' : 'Band Karein') + '</button>' +
+        (p.status === 'Suspended' ? 'Chalu ' : 'Close') + '</button>' +
       '<button class="btn small danger" onclick="confirmDelete(\'DSA: ' + escJs(p.businessName) + '\',\'deletePartner\',\'' + escJs(p.code) + '\')">Delete</button>' +
       '</div></div></div>';
   }).join('');
@@ -2802,13 +2956,13 @@ function renderDsa() {
 function openPartnerForm(code) {
   var p = state.db.partners.filter(function (x) { return String(x.code) === String(code); })[0];
   if (!p) return;
-  openModal(modalHead('DSA Partner Badlein — ' + p.code) + '<div class="form-grid">' +
+  openModal(modalHead('DSA Partner Edit — ' + p.code) + '<div class="form-grid">' +
     fld('pt-name', 'Business naam', p.businessName) +
     fld('pt-city', 'City', p.city || '') +
     fld('pt-mobile', 'Mobile', p.mobile || '', 'tel') +
     sel('pt-gst', 'GST', ['GST Registered', 'Non-GST'], p.gst || 'Non-GST') +
-    fld('pt-comm', 'Commission % (andaaz)', p.commPct || '', 'number') + '</div>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="savePartnerForm(\'' + escJs(code) + '\')">Sheet Mein Save Karein</button>' +
+    fld('pt-comm', 'Commission % (estimate)', p.commPct || '', 'number') + '</div>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="savePartnerForm(\'' + escJs(code) + '\')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
 }
 async function savePartnerForm(code) {
@@ -2838,18 +2992,18 @@ async function deletePartner(code) {
   renderSection();
 }
 function openPasswordForm(kind, id) {
-  openModal(modalHead('Password Badlein — ' + id) +
-    '<div class="form-grid"><div class="full"><label>Naya password (kam se kam 6 akshar)</label>' +
+  openModal(modalHead('Change Password — ' + id) +
+    '<div class="form-grid"><div class="full"><label>New password (at least 6 characters)</label>' +
     '<input id="pw-new" type="text"></div></div>' +
-    '<p class="muted small">Ye asthayi reset password hai — us vyakti ko surakshit tareeke se batayein. ' +
-    'Usse login karne par naya password rakhna zaroori hoga, tabhi LoanBox khulega. ' +
-    'Password Sheet mein hash mein save hota hai, khula nahi dikhta.</p>' +
-    '<div class="row" style="margin-top:12px"><button class="btn" onclick="savePasswordForm(\'' + kind + '\',\'' + escJs(id) + '\')">Password Save Karein</button>' +
+    '<p class="muted small">This is a temporary reset password — share it with the person securely. ' +
+    'A new password must be set on login before LoanBox opens. ' +
+    'The password is stored as a hash and is never shown in plain text.</p>' +
+    '<div class="row" style="margin-top:12px"><button class="btn" onclick="savePasswordForm(\'' + kind + '\',\'' + escJs(id) + '\')">Save Password</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
 }
 async function savePasswordForm(kind, id) {
   var pwd = val('pw-new');
-  if (!pwd || pwd.length < 6) { toast('Password kam se kam 6 akshar ka rakhein.'); return; }
+  if (!pwd || pwd.length < 6) { toast('Password must be at least 6 characters.'); return; }
   var hash = await hashPassword(pwd);
   var out;
   if (kind === 'admin') {
@@ -2863,10 +3017,10 @@ async function savePasswordForm(kind, id) {
     closeModal();
     out = await persist({ admin: admin }, 'MD password reset kiya', admin.name, true);
     if (out && out.ok && !saveQueue.length) {
-      toast('MD reset password Sheet mein save ho gaya. Ab naya password rakhna zaroori hai.');
+      toast('MD reset password saved. A new password must now be set.');
       showForcedPasswordChange(state.user);
     } else {
-      toast('MD reset password Sheet mein save nahi hua hai — laal patti se dobara koshish karein.');
+      toast('MD reset password could not be saved — please retry from the red bar.');
       renderSection();
     }
     return;
@@ -2889,9 +3043,9 @@ async function savePasswordForm(kind, id) {
     out = await persist({ partners: [p] }, 'DSA password reset kiya', p.businessName, true);
   }
   if (out && out.ok && !saveQueue.length) {
-    toast('Reset password Sheet mein save ho gaya. Pehle login par naya password rakhna zaroori hoga.');
+    toast('Reset password saved. A new password must be set on first login.');
   } else {
-    toast('Reset password Sheet mein save nahi hua hai — laal patti se dobara koshish karein.');
+    toast('Reset password could not be saved — please retry from the red bar.');
   }
   renderSection();
 }
@@ -2915,14 +3069,14 @@ function renderReports() {
   var ym = state.filters.reportMonth || todayIso().slice(0, 7);
   var html = '<div class="row between"><h2>Reports / Export</h2>' +
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.filters.reportMonth=this.value;renderSection()"></div>' +
-    '<p class="muted">Report Excel/CSV mein download hogi (Excel mein khul jayegi).</p>' +
+    '<p class="muted">The report will download as Excel/CSV.</p>' +
     '<div class="grid two">' +
     [['disbursement', 'Disbursement Report', 'Is mahine disbursed case'],
-     ['pdd', 'PDD Pending Report', 'Baki PDD item aur overdue'],
-     ['dpd', 'DPD Bucket Report', 'EMI atke case bucket ke saath'],
+     ['pdd', 'PDD Pending Report', 'Pending PDD items and overdue'],
+     ['dpd', 'DPD Bucket Report', 'Overdue EMI cases by bucket'],
      ['performance', 'Staff Performance Report', 'Staff-wise hisaab'],
-     ['leads', 'Lead Report', 'Saari dikhai dene wali lead'],
-     ['cases', 'Case Report', 'Saare dikhai dene wale case']]
+     ['leads', 'Lead Report', 'All visible leads'],
+     ['cases', 'Case Report', 'All visible cases']]
     .concat(isAdmin() ? [['payout', 'Payout Pending Report', 'Pending payout hisaab']] : [])
     .map(function (r) {
       return '<div class="card"><h3>' + esc(r[1]) + '</h3><p class="muted small">' + esc(r[2]) + '</p>' +
@@ -2950,7 +3104,7 @@ function exportReport(kind) {
       });
     });
   } else if (kind === 'dpd') {
-    rows.push(['Case ID', 'Customer', 'Mobile', 'Bank', 'LAN', 'DPD Din', 'Bucket', 'EMI', 'Vaada Taarikh', 'Sthiti']);
+    rows.push(['Case ID', 'Customer', 'Mobile', 'Bank', 'LAN', 'DPD Din', 'Bucket', 'EMI', 'Promise Date', 'Sthiti']);
     visibleCases().filter(function (c) { return c.dpd && Number(c.dpd.days) > 0; }).forEach(function (c) {
       rows.push([c.id, c.customerName, c.phone, c.bank, c.lan, c.dpd.days, dpdBucket(c.dpd.days),
                  c.dpd.emiAmount || '', c.dpd.promiseDate || '', c.dpd.status || '']);
@@ -2989,22 +3143,22 @@ function exportReport(kind) {
 /* ---------------- Eligibility Checker ---------------- */
 function renderEligibility() {
   return '<h2>Eligibility Checker</h2>' +
-    '<div class="warn-box"><b>Dhyaan dein:</b> ye sirf ek <b>andaaz</b> hai, pakka vaada nahi. ' +
-    'Asli loan bank ke niyam, CIBIL, document aur jaanch ke baad hi pakka hota hai. Customer ko yahi saaf batayein.</div>' +
+    '<div class="warn-box"><b>Note:</b> this is only an <b>estimate</b>, not a promise. ' +
+    'The actual loan depends on bank rules, CIBIL, documents and verification. Please tell the customer this clearly.</div>' +
     '<div class="card"><div class="form-grid">' +
-    fld('el-income', 'Mahine ki aamdani (Rs.)', '', 'number') +
-    fld('el-emi', 'Abhi chal rahi kul EMI (Rs.)', 0, 'number') +
+    fld('el-income', 'Monthly income (Rs.)', '', 'number') +
+    fld('el-emi', 'Total existing EMI (Rs.)', 0, 'number') +
     sel('el-product', 'Product', PRODUCTS, PRODUCTS[0]) +
-    fld('el-roi', 'Byaaj dar andaaz ROI (%)', 10, 'number') +
+    fld('el-roi', 'Estimated interest rate ROI (%)', 10, 'number') +
     fld('el-tenure', 'Tenure (mahine)', 60, 'number') + '</div>' +
-    '<button class="btn" style="margin-top:12px" onclick="runEligibility()">Andaaz Lagayein</button>' +
+    '<button class="btn" style="margin-top:12px" onclick="runEligibility()">Estimate</button>' +
     '<div id="el-result" style="margin-top:12px"></div></div>';
 }
 function runEligibility() {
   var est = eligibilityEstimate(num('el-income'), num('el-emi'), num('el-roi'), num('el-tenure'));
-  $('el-result').innerHTML = '<div class="ok-box">EMI ke liye andaaz jagah: <b>' + fmtRs(est.emiRoom) +
-    ' / mahina</b><br>Is par loan ka andaaz: <b>' + fmtRsShort(est.loanAmount) + '</b> (' + fmtRs(est.loanAmount) + ')' +
-    '<br><span class="small">Ye sirf andaaz hai, pakka vaada nahi — bank ki jaanch ke baad hi pakka hoga.</span></div>';
+  $('el-result').innerHTML = '<div class="ok-box">Estimated EMI capacity: <b>' + fmtRs(est.emiRoom) +
+    ' / month</b><br>Estimated loan on this: <b>' + fmtRsShort(est.loanAmount) + '</b> (' + fmtRs(est.loanAmount) + ')' +
+    '<br><span class="small">This is only an estimate, not a promise — final approval is after bank verification.</span></div>';
 }
 
 /* ---------------- Login Report (sirf MD) ---------------- */
@@ -3052,24 +3206,24 @@ function loginReportRows(fromDate, toDate) {
   return rows;
 }
 function renderLoginReport() {
-  if (!isAdmin()) return '<div class="empty">Login Report sirf MD ko dikhti hai.</div>';
+  if (!isAdmin()) return '<div class="empty">Login Report is visible to the MD only.</div>';
   var f = state.filters;
   var rows = loginReportRows(f.loginFrom, f.loginTo);
   var counts = {};
   rows.forEach(function (r) { if (!r.onlyFails) counts[r.id] = (counts[r.id] || 0) + 1; });
-  var html = '<h2>Login Report</h2><p class="muted">Kaun kab login/logout hua, kitni baar, kul kitna samay, aur galat password koshish.</p>' +
+  var html = '<h2>Login Report</h2><p class="muted">Who logged in/out and when, how many times, total time, and wrong-password attempts.</p>' +
     '<div class="filters">' +
-    '<div><label>Taarikh se</label><input type="date" value="' + esc(f.loginFrom) + '" onchange="state.filters.loginFrom=this.value;renderSection()"></div>' +
-    '<div><label>Taarikh tak</label><input type="date" value="' + esc(f.loginTo) + '" onchange="state.filters.loginTo=this.value;renderSection()"></div>' +
+    '<div><label>From date</label><input type="date" value="' + esc(f.loginFrom) + '" onchange="state.filters.loginFrom=this.value;renderSection()"></div>' +
+    '<div><label>To date</label><input type="date" value="' + esc(f.loginTo) + '" onchange="state.filters.loginTo=this.value;renderSection()"></div>' +
     '</div>';
-  if (!rows.length) return html + '<div class="empty">Is samay mein koi login record nahi hai.</div>';
+  if (!rows.length) return html + '<div class="empty">No login records in this period.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Naam / ID</th><th>Role / Department</th>' +
-    '<th>Login Samay</th><th>Logout Samay</th><th>Kul Samay</th><th>Kitni Baar Login</th><th>Galat Password</th></tr>' +
+    '<th>Login Time</th><th>Logout Time</th><th>Total Time</th><th>Logins</th><th>Wrong Password</th></tr>' +
     rows.map(function (r) {
       return '<tr><td><b>' + esc(r.name || r.id) + '</b><div class="muted small">' + esc(r.id) + '</div></td>' +
         '<td>' + esc(r.role === 'admin' ? 'MD' : r.role === 'partner' ? 'DSA' : 'Staff') +
           (r.dept ? ' • ' + esc(r.dept) : '') + '</td>' +
-        '<td>' + (r.onlyFails ? 'Login nahi hua (' + esc(r.loginAt) + ')' : esc(new Date(r.loginAt).toLocaleString('en-IN'))) + '</td>' +
+        '<td>' + (r.onlyFails ? 'Not logged in (' + esc(r.loginAt) + ')' : esc(new Date(r.loginAt).toLocaleString('en-IN'))) + '</td>' +
         '<td>' + (r.logoutAt ? esc(new Date(r.logoutAt).toLocaleString('en-IN')) : '—') + '</td>' +
         '<td>' + (r.durationMin == null ? '—' : r.durationMin + ' minute') + '</td>' +
         '<td>' + (counts[r.id] || 0) + '</td>' +
@@ -3077,10 +3231,10 @@ function renderLoginReport() {
     }).join('') + '</table></div>';
 }
 function renderAudit() {
-  if (!isAdmin()) return '<div class="empty">Audit Log sirf MD ko dikhta hai.</div>';
-  var html = '<h2>Audit Log</h2><p class="muted">Kisne kab kya badla — Sheet mein save rehta hai.</p>';
-  if (!state.db.audit.length) return html + '<div class="empty">Abhi koi audit record nahi hai.</div>';
-  return html + '<div class="card table-scroll"><table><tr><th>Samay</th><th>Kisne</th><th>Kya Kiya</th><th>Vivaran</th></tr>' +
+  if (!isAdmin()) return '<div class="empty">Audit Log is visible to the MD only.</div>';
+  var html = '<h2>Audit Log</h2><p class="muted">Who changed what and when.</p>';
+  if (!state.db.audit.length) return html + '<div class="empty">No audit records yet.</div>';
+  return html + '<div class="card table-scroll"><table><tr><th>Time</th><th>By</th><th>Action</th><th>Details</th></tr>' +
     state.db.audit.slice(0, 200).map(function (a) {
       return '<tr><td>' + esc(a.at ? new Date(a.at).toLocaleString('en-IN') : '') + '</td><td>' + esc(a.by) +
         '</td><td><b>' + esc(a.action) + '</b></td><td>' + esc(a.detail || '') + '</td></tr>';
@@ -3089,6 +3243,7 @@ function renderAudit() {
 
 /* ---------------- Shuruaat ---------------- */
 setLoginRole('staff');
+restoreSession();
 
 </script>
 </body>
