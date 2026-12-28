@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wasurekha LoanBox</title>
 <meta name="robots" content="noindex,nofollow">
@@ -189,7 +190,8 @@ var CONFIG = {
   IDLE_MS: 30 * 60 * 1000,
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
-  LOCK_MS: 5 * 60 * 1000
+  LOCK_MS: 5 * 60 * 1000,
+  APP_VERSION: '2026-12-28-fix3'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -827,6 +829,24 @@ function mergeWebsiteLeadsInBackground() {
     }
   }).catch(function () {});
 }
+/* Naya version deploy ho gaya ho aur ye purana cached page ho
+   to ek baar reload karke naya page lao. */
+function checkAppVersion(serverVersion) {
+  if (!serverVersion || serverVersion === CONFIG.APP_VERSION) return false;
+  try {
+    if (sessionStorage.getItem('loanbox_reloaded_for') === serverVersion) return false;
+    sessionStorage.setItem('loanbox_reloaded_for', serverVersion);
+  } catch (e) {}
+  location.replace(location.pathname + '?v=' + encodeURIComponent(serverVersion));
+  return true;
+}
+async function checkVersionOnLoad() {
+  try {
+    var res = await fetch(CONFIG.API_URL + '?action=version', { cache: 'no-store' });
+    var out = await res.json();
+    if (out) checkAppVersion(out.appVersion);
+  } catch (e) {}
+}
 async function handleLogin(ev) {
   ev.preventDefault();
   var role = state.loginRole;
@@ -857,6 +877,7 @@ async function handleLogin(ev) {
         : 'Wrong ID or password. Please check and try again.';
       return false;
     }
+    if (checkAppVersion(out.appVersion)) return false;
     clearFails(role, id);
     state.sessionToken = out.sessionToken || '';
     state.user = out.user;
@@ -1481,8 +1502,16 @@ async function deleteLead(id) {
   if (!state.db.settings) state.db.settings = { payoutGrid: [], business: {}, invoices: [] };
   if (!Array.isArray(state.db.settings.deletedLeadIds)) state.db.settings.deletedLeadIds = [];
   if (state.db.settings.deletedLeadIds.indexOf(id) === -1) state.db.settings.deletedLeadIds.push(id);
+  /* _version badhana zaroori hai, warna server settings ko
+     conflict kehkar tombstone gira deta tha (asal bug).
+     Settings sirf MD bhej sakta hai; staff delete par server
+     khud tombstone rakhta hai. */
+  state.db.settings._version = (Number(state.db.settings._version) || 0) + 1;
+  state.db.settings._updatedAt = new Date().toISOString();
   touchRecord(l);
-  await persist({ leads: [l], settings: state.db.settings }, 'Lead deleted', l.name);
+  var changed = { leads: [l] };
+  if (isAdmin()) changed.settings = state.db.settings;
+  await persist(changed, 'Lead deleted', l.name);
   renderSection();
   toast('Lead delete ho gayi. Saving...');
 }
@@ -3243,6 +3272,7 @@ function renderAudit() {
 
 /* ---------------- Shuruaat ---------------- */
 setLoginRole('staff');
+checkVersionOnLoad();
 restoreSession();
 
 </script>
