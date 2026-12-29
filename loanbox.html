@@ -135,6 +135,22 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .lead-card .lead-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style>
+.dialer-lead{max-width:640px;margin-left:auto;margin-right:auto}
+.dialer-name{font-size:28px;margin:12px 0 2px;color:var(--navy)}
+.dialer-mobile{font-size:22px;font-weight:800;letter-spacing:.5px}
+.dialer-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.dialer-meta div{background:var(--bg);border-radius:12px;padding:10px}
+.dialer-meta span{display:block;color:var(--muted);font-size:12px}
+.dialer-call{display:block;text-align:center;font-size:20px;padding:16px;margin-top:14px}
+.dialer-results{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.dialer-results .btn{padding:15px 8px;font-size:16px}
+.dialer-wide{grid-column:1/-1}
+.dialer-bar{height:12px;background:#eef2f7;border-radius:999px;overflow:hidden;margin-top:10px}
+.dialer-bar i{display:block;height:100%;background:var(--green)}
+.dialer-line{padding:8px 0;border-bottom:1px solid var(--line)}
+.table-wrap{overflow-x:auto}
+</style>
 </head>
 <body>
 <header class="topbar">
@@ -215,7 +231,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-28-pwd-fix'
+  APP_VERSION: '2026-12-29-auto-dialer'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1180,6 +1196,7 @@ function navItems() {
   var items = [
     ['dashboard', 'Dashboard'], ['reminder', 'Today’s Work']
   ];
+  if (canDialer()) items.push(['dialer', 'Auto Dialer']);
   items.push(['leads', 'Leads']);
   items.push(['cases', 'Cases'], ['documents', 'Documents'], ['disbursement', 'Disbursement'],
              ['pdd', 'PDD / OTC'], ['dpd', 'DPD / Collection']);
@@ -1230,7 +1247,7 @@ function renderSection() {
   if (state.mustChangePassword) { showForcedPasswordChange(state.user); return; }
   var root = $('section-root');
   var fn = {
-    dashboard: renderDashboard, reminder: renderReminder, leads: renderLeads, cases: renderCases,
+    dashboard: renderDashboard, reminder: renderReminder, dialer: renderDialer, leads: renderLeads, cases: renderCases,
     documents: renderDocuments, disbursement: renderDisbursement, pdd: renderPdd, dpd: renderDpd,
     payout: renderPayout, invoice: renderInvoice, grid: renderGrid, performance: renderPerformance,
     daily: renderDaily, staff: renderStaff, dsa: renderDsa, reports: renderReports,
@@ -1330,6 +1347,304 @@ function sanctionAmount(c) {
   return Number((c.sanction && c.sanction.amount) || c.sanctionAmount || 0);
 }
 
+
+/* ---------------- Auto Dialer (2026-12-29) ----------------
+   Sirf MD + Telecaller. Number server se aata hai, page mein
+   koi call list nahi hai. Call telecaller ke SIM se lagti hai. */
+var DIALER_TELECALLER_IDS = ['KRUSHNAI07', 'NEHA12', 'POONAM27',
+  'PRAGATI14', 'SAYALI17', 'SHABANA18'];
+function canDialer() {
+  if (!state.user) return false;
+  if (isAdmin()) return true;
+  if (!isStaff()) return false;
+  if (normalizeDept(state.user.dept) === 'Telecaller') return true;
+  return DIALER_TELECALLER_IDS.indexOf(String(state.user.id || '').toUpperCase()) !== -1;
+}
+function dialerState() {
+  if (!state.dialer) {
+    state.dialer = { data: null, category: 'All', telecallerId: '',
+      paused: false, callStartedAt: 0, loading: false, showCallback: false };
+  }
+  return state.dialer;
+}
+function renderDialer() {
+  if (!canDialer()) {
+    return '<div class="card"><h2>Auto Dialer</h2>' +
+      '<p class="muted">This section is only for the MD and Telecaller team.</p></div>';
+  }
+  var d = dialerState();
+  if (!d.data && !d.loading) setTimeout(dialerLoad, 0);
+  return '<div id="dialer-root">' +
+    (d.data ? dialerHtml() : '<div class="card"><h2>Auto Dialer</h2><p class="muted">Loading your call list...</p></div>') +
+    '</div>';
+}
+async function dialerLoad() {
+  var d = dialerState();
+  if (d.loading) return;
+  d.loading = true;
+  try {
+    var out = await postJson({ type: 'dialerQueue',
+      sessionToken: state.sessionToken, category: d.category,
+      telecallerId: d.telecallerId });
+    if (out && out.ok) {
+      d.data = out;
+      d.telecallerId = out.telecallerId;
+      d.category = out.category;
+      d.showCallback = false;
+    } else if (out && out.error === 'session_expired') {
+      toast('Session expired — please login again.'); logout(true); return;
+    } else {
+      toast('Auto Dialer could not load. Please try again.');
+    }
+  } catch (e) { toast('Network problem — Auto Dialer could not load.'); }
+  d.loading = false;
+  if (state.section === 'dialer') renderSection();
+}
+function dialerFmtTalk(sec) {
+  sec = Number(sec) || 0;
+  if (sec < 60) return sec + ' sec';
+  return Math.floor(sec / 60) + ' min ' + (sec % 60) + ' sec';
+}
+function dialerBadge(lead) {
+  if (!lead) return '';
+  if (lead.status === 'callback' && lead.callbackAt) {
+    return '<span class="badge amber">Callback: ' +
+      esc(new Date(lead.callbackAt).toLocaleString('en-IN',
+        { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</span>';
+  }
+  if (lead.status === 'retry') {
+    return '<span class="badge amber">Retry ' + esc(lead.tryCount) +
+      '/9 — ' + esc(lead.tryCount) + ' tries done</span>';
+  }
+  return '<span class="badge">New Lead</span>';
+}
+function dialerHtml() {
+  var d = dialerState(), data = d.data, p = data.progress || {};
+  var settings = data.settings || { target: 100, dailyDefault: 100, daily: {} };
+  var target = Number(settings.target) || 100;
+  var pct = Math.min(100, Math.round((p.todayCalls || 0) / target * 100));
+  var html = '<div class="row between"><h2 style="margin:0">Auto Dialer</h2>' +
+    '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
+  if (data.isAdmin) {
+    html += '<div class="card" style="margin-top:12px"><div class="form-grid">' +
+      sel('dialer-telecaller', 'Telecaller', data.telecallers.map(function (t) {
+        return [t.id, t.name];
+      }), d.telecallerId) +
+      sel('dialer-category', 'Category',
+        ['All', 'Car', 'Salaried', 'Car Loan', 'Secured Loan'], d.category) +
+      '</div><div class="row" style="margin-top:10px">' +
+      '<button class="btn small" onclick="dialerChangeQueue()">Show Queue</button></div>' +
+      '<p class="muted small">One lead goes to only one telecaller (lead-lock). ' +
+      'No Answer / Switch Off / Busy leads come back after 2 hours, maximum 3 tries a day for 3 days, then they close as No Response.</p></div>';
+  } else {
+    html += '<div class="card" style="margin-top:12px"><div class="form-grid">' +
+      sel('dialer-category', 'Category',
+        ['All', 'Car', 'Salaried', 'Car Loan', 'Secured Loan'], d.category) +
+      '</div><div class="row" style="margin-top:10px">' +
+      '<button class="btn small" onclick="dialerChangeQueue()">Show Queue</button></div></div>';
+  }
+  html += '<div class="grid cards" style="margin-top:12px">' +
+    statCard(p.todayCalls || 0, 'Calls today', 'navy') +
+    statCard(p.todayInterested || 0, 'Interested today', '') +
+    statCard(p.retryPending || 0, 'Retry / Callback pending', 'saffron') +
+    statCard(p.poolRemaining || 0, 'New leads remaining', 'maroon') +
+    '</div>' +
+    '<div class="card"><div class="row between"><b>Daily target: ' +
+    esc(p.todayCalls || 0) + ' / ' + esc(target) + ' calls (' + pct + '%)</b>' +
+    '<span class="muted small">Talk time today (approx): ' +
+    esc(dialerFmtTalk(p.todayTalkSeconds)) + '</span></div>' +
+    '<div class="dialer-bar"><i style="width:' + pct + '%"></i></div></div>';
+
+  if (d.paused) {
+    html += '<div class="card" style="margin-top:12px;text-align:center">' +
+      '<h3>Dialer Paused</h3><p class="muted">Take a break. Your queue is saved.</p>' +
+      '<button class="btn dialer-call" onclick="dialerPause(false)">Resume Calling</button></div>';
+  } else if (!data.current) {
+    html += '<div class="card" style="margin-top:12px;text-align:center">' +
+      '<h3>No lead ready right now</h3>' +
+      '<p class="muted">Retry and callback leads will appear at their time. ' +
+      'If the daily new-lead limit is finished, the MD can increase it in settings below.</p>' +
+      '<button class="btn" onclick="dialerLoad()">Check Again</button></div>';
+  } else {
+    var lead = data.current;
+    var product = lead.category === 'Car' || lead.category === 'Car Loan'
+      ? 'Used Car Loan' : lead.category === 'Secured Loan'
+      ? 'Loan Against Property (LAP)' : 'Personal Loan';
+    html += '<div class="card dialer-lead" style="margin-top:12px">' +
+      '<div class="row between"><span class="badge navy">' + esc(lead.category) +
+      '</span>' + dialerBadge(lead) + '</div>' +
+      '<h2 class="dialer-name">' + esc(lead.name || 'Customer') + '</h2>' +
+      '<div class="dialer-mobile">' + esc(lead.mobile) + '</div>' +
+      '<div class="dialer-meta">' +
+      (lead.city ? '<div><span>City</span><b>' + esc(lead.city) + '</b></div>' : '') +
+      (lead.pincode ? '<div><span>Pincode</span><b>' + esc(lead.pincode) + '</b></div>' : '') +
+      (lead.vehicleOrCompany ? '<div><span>Vehicle / Company</span><b>' +
+        esc(lead.vehicleOrCompany) + '</b></div>' : '') +
+      (lead.salaryOrLoanAmount ? '<div><span>Salary / Amount</span><b>' +
+        esc(lead.salaryOrLoanAmount) + '</b></div>' : '') +
+      '</div>' +
+      (lead.detail ? '<p class="muted small">' + esc(lead.detail) + '</p>' : '') +
+      (lead.note ? '<p class="small"><b>Last note:</b> ' + esc(lead.note) + '</p>' : '') +
+      '<a class="btn dialer-call" href="tel:+91' + esc(lead.mobile) +
+      '" onclick="dialerCallStarted()">Call Now</a>' +
+      '<div class="form-grid" style="margin-top:12px">' +
+      txt('dialer-note', 'Call note (optional)', '', true) +
+      sel('dialer-product', 'Product (if Interested)', PRODUCTS, product) +
+      fld('dialer-amount', 'Loan amount Rs. (if Interested)', '', 'number') +
+      '</div>';
+    if (d.showCallback) {
+      var cb = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      cb.setHours(11, 0, 0, 0);
+      var local = new Date(cb.getTime() - cb.getTimezoneOffset() * 60000)
+        .toISOString().slice(0, 16);
+      html += '<div class="note-box"><label for="dialer-callback-at">Callback date and time</label>' +
+        '<input id="dialer-callback-at" type="datetime-local" value="' + local + '">' +
+        '<div class="row" style="margin-top:10px">' +
+        '<button class="btn" onclick="dialerSaveResult(\'Callback\')">Save Callback &amp; Next Lead</button>' +
+        '<button class="btn secondary" onclick="dialerToggleCallback(false)">Cancel</button></div></div>';
+    }
+    html += '<div class="dialer-results">' +
+      '<button class="btn" onclick="dialerSaveResult(\'Interested\')">Interested</button>' +
+      '<button class="btn warn" onclick="dialerToggleCallback(true)">Callback</button>' +
+      '<button class="btn danger" onclick="dialerSaveResult(\'Not Interested\')">Not Interested</button>' +
+      '<button class="btn secondary" onclick="dialerSaveResult(\'Wrong Number\')">Wrong Number</button>' +
+      '<button class="btn secondary" onclick="dialerSaveResult(\'No Answer\')">No Answer</button>' +
+      '<button class="btn secondary" onclick="dialerSaveResult(\'Busy\')">Busy</button>' +
+      '<button class="btn secondary dialer-wide" onclick="dialerSaveResult(\'Switch Off\')">Switch Off</button>' +
+      '</div>' +
+      '<p class="muted small">No Answer, Switch Off and Busy leads come back after 2 hours ' +
+      '(maximum 3 tries a day, for 3 days). Wrong Number and Not Interested never come back. ' +
+      'Interested creates a lead in the Telecaller department.</p>' +
+      '<div class="row"><button class="btn small secondary" onclick="dialerPause(true)">Pause</button>' +
+      '<button class="btn small secondary" onclick="dialerSkip()">Skip</button></div>' +
+      '</div>';
+  }
+
+  if (data.upNext && data.upNext.length) {
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Up Next</h3>' +
+      data.upNext.map(function (l) {
+        return '<div class="row between dialer-line"><span><b>' + esc(l.name) +
+          '</b> <span class="muted">' + esc(l.category) + '</span></span>' +
+          dialerBadge(l) + '</div>';
+      }).join('') + '</div>';
+  }
+  if (data.todayResults && data.todayResults.length) {
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Today\'s Call Results</h3>' +
+      data.todayResults.map(function (r) {
+        return '<div class="row between dialer-line"><span><b>' + esc(r.name) +
+          '</b> <span class="muted">' + esc(r.result) +
+          (r.talkSeconds ? ' • ' + esc(dialerFmtTalk(r.talkSeconds)) : '') +
+          (r.note ? ' • ' + esc(r.note) : '') + '</span></span>' +
+          '<span class="muted small">' +
+          esc(new Date(r.at).toLocaleTimeString('en-IN',
+            { hour: '2-digit', minute: '2-digit' })) + '</span></div>';
+      }).join('') + '</div>';
+  }
+  if (data.isAdmin && data.report) {
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Telecaller Report — Today</h3>' +
+      '<div class="table-wrap"><table><thead><tr><th>Telecaller</th><th>Calls</th>' +
+      '<th>Talked</th><th>Interested</th><th>Not Interested</th><th>Callback</th>' +
+      '<th>No Answer / Switch Off / Busy</th><th>Retry Pending</th><th>Leads Created</th>' +
+      '<th>Talk Time (approx)</th><th>Target</th></tr></thead><tbody>' +
+      data.report.map(function (r) {
+        return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + r.calls + '</td><td>' +
+          r.talked + '</td><td>' + r.interested + '</td><td>' + r.notInterested +
+          '</td><td>' + r.callback + '</td><td>' + r.noAnswer + '</td><td>' +
+          r.retryPending + '</td><td>' + r.leadsCreated + '</td><td>' +
+          esc(dialerFmtTalk(r.talkSeconds)) + '</td><td>' + r.calls + '/' +
+          r.target + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">MD Settings</h3>' +
+      '<div class="form-grid">' +
+      fld('dialer-set-target', 'Daily call target (each telecaller)', settings.target, 'number') +
+      fld('dialer-set-daily', 'New leads per day (default)', settings.dailyDefault, 'number') +
+      sel('dialer-set-category', 'Default category',
+        ['All', 'Car', 'Salaried', 'Car Loan', 'Secured Loan'], settings.category) +
+      data.telecallers.map(function (t) {
+        return fld('dialer-set-' + t.id, t.name + ' — new leads/day',
+          (settings.daily && settings.daily[t.id]) || settings.dailyDefault, 'number');
+      }).join('') +
+      '</div><div class="row" style="margin-top:10px">' +
+      '<button class="btn" onclick="dialerSaveSettings()">Save Settings</button></div>' +
+      '<p class="muted small">Talk time is approximate — counted from tapping Call Now to tapping the result. ' +
+      'The browser cannot read the real call duration or record the call.</p></div>';
+  }
+  return html;
+}
+function dialerChangeQueue() {
+  var d = dialerState();
+  d.category = val('dialer-category') || 'All';
+  if (isAdmin()) d.telecallerId = val('dialer-telecaller') || d.telecallerId;
+  d.data = null;
+  dialerLoad();
+}
+function dialerCallStarted() { dialerState().callStartedAt = Date.now(); }
+function dialerPause(p) {
+  dialerState().paused = !!p;
+  renderSection();
+}
+function dialerToggleCallback(show) {
+  dialerState().showCallback = !!show;
+  renderSection();
+}
+async function dialerSaveResult(result) {
+  var d = dialerState();
+  if (!d.data || !d.data.current || d.loading) return;
+  var payload = { type: 'dialerResult', sessionToken: state.sessionToken,
+    telecallerId: d.telecallerId, leadId: d.data.current.id, result: result,
+    note: val('dialer-note'), product: val('dialer-product'),
+    amount: num('dialer-amount'),
+    talkSeconds: d.callStartedAt
+      ? Math.round((Date.now() - d.callStartedAt) / 1000) : 0 };
+  if (result === 'Callback') {
+    var at = val('dialer-callback-at');
+    payload.callbackAt = at ? new Date(at).getTime() : 0;
+    if (!payload.callbackAt) { toast('Please choose the callback date and time.'); return; }
+  }
+  d.loading = true;
+  try {
+    var out = await postJson(payload);
+    if (out && out.ok) {
+      toast(result === 'Interested'
+        ? 'Lead created in Telecaller department.'
+        : 'Saved: ' + result);
+      d.callStartedAt = 0;
+      d.data = null;
+      d.loading = false;
+      await dialerLoad();
+      return;
+    }
+    toast('Could not save. Please try again.');
+  } catch (e) { toast('Network problem — result not saved.'); }
+  d.loading = false;
+}
+async function dialerSkip() {
+  var d = dialerState();
+  if (!d.data || !d.data.current) return;
+  try {
+    await postJson({ type: 'dialerSkip', sessionToken: state.sessionToken,
+      telecallerId: d.telecallerId, leadId: d.data.current.id });
+  } catch (e) {}
+  d.data = null;
+  dialerLoad();
+}
+async function dialerSaveSettings() {
+  var d = dialerState();
+  var daily = {};
+  (d.data.telecallers || []).forEach(function (t) {
+    daily[t.id] = num('dialer-set-' + t.id);
+  });
+  try {
+    var out = await postJson({ type: 'dialerSaveSettings',
+      sessionToken: state.sessionToken,
+      target: num('dialer-set-target'), dailyDefault: num('dialer-set-daily'),
+      category: val('dialer-set-category'), daily: daily });
+    if (out && out.ok) { toast('Auto Dialer settings saved.'); d.data = null; dialerLoad(); return; }
+  } catch (e) {}
+  toast('Settings could not be saved.');
+}
+
+
 /* ---------------- Dashboard ---------------- */
 function dashboardStats(ym, deptFilter) {
   var cases = visibleCases().filter(function (c) {
@@ -1411,6 +1726,7 @@ function renderDashboard() {
     statCard(s.rejected, 'Rejected', 'maroon', goCases('Rejected', 'Open rejected cases')) +
     statCard(s.newLeads, 'New leads this month', 'navy', goSec('leads', 'Open leads')) +
     statCard(s.followToday, 'Today’s follow-ups', 'saffron', goSec('reminder', "Open today's work")) +
+    (canDialer() ? statCard('Call', 'Auto Dialer — telecaller call list', '', goSec('dialer', 'Open Auto Dialer')) : '') +
     statCard(s.pddPending, 'PDD pending (' + s.pddOverdue + ' overdue)', s.pddOverdue ? 'red' : '', goSec('pdd', 'Open PDD / OTC')) +
     statCard(s.otcPending, 'OTC pending', 'saffron', goSec('pdd', 'Open PDD / OTC')) +
     statCard(s.dpdCount, 'DPD cases (overdue EMI)', s.dpdCount ? 'red' : '', goSec('dpd', 'Open DPD / Collection')) +
