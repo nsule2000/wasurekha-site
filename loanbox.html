@@ -1618,6 +1618,7 @@ async function dialerSaveResult(result) {
   if (!d.data || !d.data.current || d.loading) return;
   var payload = { type: 'dialerResult', sessionToken: state.sessionToken,
     telecallerId: d.telecallerId, leadId: d.data.current.id, result: result,
+    category: d.category, includeQueue: true,
     note: val('dialer-note'), product: val('dialer-product'),
     amount: num('dialer-amount'),
     talkSeconds: d.callStartedAt
@@ -1635,9 +1636,18 @@ async function dialerSaveResult(result) {
         ? 'Lead created in Telecaller department.'
         : 'Saved: ' + result);
       d.callStartedAt = 0;
-      d.data = null;
       d.loading = false;
-      await dialerLoad();
+      /* Agla lead usi jawab mein aata hai — dusri load nahi */
+      if (out.queue && out.queue.ok) {
+        d.data = out.queue;
+        d.telecallerId = out.queue.telecallerId;
+        d.category = out.queue.category;
+        d.showCallback = false;
+        if (state.section === 'dialer') renderSection();
+      } else {
+        d.data = null;
+        await dialerLoad();
+      }
       return;
     }
     toast('Could not save. Please try again.');
@@ -1648,8 +1658,17 @@ async function dialerSkip() {
   var d = dialerState();
   if (!d.data || !d.data.current) return;
   try {
-    await postJson({ type: 'dialerSkip', sessionToken: state.sessionToken,
-      telecallerId: d.telecallerId, leadId: d.data.current.id });
+    var out = await postJson({ type: 'dialerSkip',
+      sessionToken: state.sessionToken, telecallerId: d.telecallerId,
+      leadId: d.data.current.id, category: d.category, includeQueue: true });
+    if (out && out.queue && out.queue.ok) {
+      d.data = out.queue;
+      d.telecallerId = out.queue.telecallerId;
+      d.category = out.queue.category;
+      d.showCallback = false;
+      if (state.section === 'dialer') renderSection();
+      return;
+    }
   } catch (e) {}
   d.data = null;
   dialerLoad();
