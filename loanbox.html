@@ -1389,7 +1389,8 @@ function canDialer() {
 function dialerState() {
   if (!state.dialer) {
     state.dialer = { data: null, category: 'All', telecallerId: '',
-      paused: false, callStartedAt: 0, loading: false, showCallback: false };
+      paused: false, callStartedAt: 0, loading: false, showCallback: false,
+      loadError: '' };
   }
   return state.dialer;
 }
@@ -1399,10 +1400,35 @@ function renderDialer() {
       '<p class="muted">This section is only for the MD and Telecaller team.</p></div>';
   }
   var d = dialerState();
-  if (!d.data && !d.loading) setTimeout(dialerLoad, 0);
-  return '<div id="dialer-root">' +
-    (d.data ? dialerHtml() : '<div class="card"><h2>Auto Dialer</h2><p class="muted">Loading your call list...</p></div>') +
-    '</div>';
+  if (!d.data && !d.loading && !d.loadError) setTimeout(dialerLoad, 0);
+  var inner;
+  if (d.data) inner = dialerHtml();
+  else if (d.loadError) {
+    inner = '<div class="card"><h2>Auto Dialer</h2><p>' + esc(d.loadError) +
+      '</p><button class="btn" onclick="dialerRetryLoad()">Try Again</button></div>';
+  } else {
+    inner = '<div class="card"><h2>Auto Dialer</h2><p class="muted">Loading your call list...</p></div>';
+  }
+  return '<div id="dialer-root">' + inner + '</div>';
+}
+function dialerErrorText(out) {
+  if (out && out.error === 'daily_write_limit') {
+    return 'Today\'s free server limit is finished, so saving is stopped. ' +
+      'Auto Dialer will work again tomorrow morning after 5:30 AM. ' +
+      'Please do not call new leads today — results cannot be saved.';
+  }
+  if (out && out.error === 'password_change_required') {
+    return 'Please change your password first, then open Auto Dialer.';
+  }
+  if (out && out.error === 'forbidden') {
+    return 'This section is only for the MD and Telecaller team.';
+  }
+  return 'Auto Dialer could not load. Please try again.';
+}
+function dialerRetryLoad() {
+  var d = dialerState();
+  d.loadError = '';
+  dialerLoad();
 }
 async function dialerLoad() {
   var d = dialerState();
@@ -1414,15 +1440,20 @@ async function dialerLoad() {
       telecallerId: d.telecallerId });
     if (out && out.ok) {
       d.data = out;
+      d.loadError = '';
       d.telecallerId = out.telecallerId;
       d.category = out.category;
       d.showCallback = false;
     } else if (out && out.error === 'session_expired') {
       toast('Session expired — please login again.'); logout(true); return;
     } else {
-      toast('Auto Dialer could not load. Please try again.');
+      d.loadError = dialerErrorText(out);
+      toast(d.loadError);
     }
-  } catch (e) { toast('Network problem — Auto Dialer could not load.'); }
+  } catch (e) {
+    d.loadError = 'Network problem — Auto Dialer could not load.';
+    toast(d.loadError);
+  }
   d.loading = false;
   if (state.section === 'dialer') renderSection();
 }
@@ -1451,6 +1482,10 @@ function dialerHtml() {
   var pct = Math.min(100, Math.round((p.todayCalls || 0) / target * 100));
   var html = '<div class="row between"><h2 style="margin:0">Auto Dialer</h2>' +
     '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
+  if (data.writeLimit) {
+    html += '<div class="card" style="margin-top:12px"><b>' +
+      esc(dialerErrorText({ error: 'daily_write_limit' })) + '</b></div>';
+  }
   if (data.isAdmin) {
     html += '<div class="card" style="margin-top:12px"><div class="form-grid">' +
       sel('dialer-telecaller', 'Telecaller', data.telecallers.map(function (t) {
@@ -1599,6 +1634,7 @@ function dialerHtml() {
 }
 function dialerChangeQueue() {
   var d = dialerState();
+  d.loadError = '';
   d.category = val('dialer-category') || 'All';
   if (isAdmin()) d.telecallerId = val('dialer-telecaller') || d.telecallerId;
   d.data = null;
@@ -1650,7 +1686,9 @@ async function dialerSaveResult(result) {
       }
       return;
     }
-    toast('Could not save. Please try again.');
+    toast(out && out.error === 'daily_write_limit'
+      ? dialerErrorText(out) + ' This result was NOT saved.'
+      : 'Could not save. Please try again.');
   } catch (e) { toast('Network problem — result not saved.'); }
   d.loading = false;
 }
