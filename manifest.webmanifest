@@ -1,7 +1,7 @@
 {
   "name": "Wasurekha LoanBox",
   "short_name": "LoanBox",
-  "description": "Wasurekha Property & Loans \u2014 LoanBox staff app",
+  "description": "Wasurekha Property & Loans — LoanBox staff app",
   "start_url": "loanbox.html",
   "scope": "/",
   "display": "standalone",
@@ -28,5 +28,11 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "loanbox.html",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "prefer_related_applications": false
 }

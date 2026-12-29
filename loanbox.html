@@ -14,11 +14,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="LoanBox">
 <style>
-#pwa-install-btn{position:fixed;right:14px;bottom:16px;z-index:60;display:none;background:var(--green);color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 6px 18px rgba(18,40,75,.35);animation:pwaPulse 2.4s infinite}
+#pwa-install-wrap{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:center;gap:6px}#pwa-install-btn{background:var(--green);color:#fff;border:0;border-radius:999px;padding:12px 18px;font-weight:800;box-shadow:0 6px 18px rgba(18,40,75,.35);animation:pwaPulse 2.4s infinite}
 @keyframes pwaPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
 @media (prefers-reduced-motion:reduce){#pwa-install-btn{animation:none}}
 #pwa-ios-modal{position:fixed;inset:0;z-index:70;display:none;background:rgba(10,20,40,.55);align-items:flex-end;justify-content:center}
-#pwa-ios-modal .sheet{background:#fff;border-radius:18px 18px 0 0;padding:20px;max-width:480px;width:100%;text-align:center}
+#pwa-ios-modal .sheet{background:#fff;border-radius:18px 18px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));max-width:480px;width:100%;max-height:92vh;max-height:92dvh;overflow:auto;text-align:center}#pwa-install-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;color:#475569;font-weight:900;box-shadow:0 4px 12px rgba(18,40,75,.25)}
 #pwa-ios-modal h3{margin:0 0 8px;color:var(--navy)}
 #pwa-ios-modal p{margin:6px 0;color:#334155;font-size:14.5px;line-height:1.5}
 #pwa-offline{position:fixed;top:0;left:0;right:0;z-index:80;display:none;background:#7a1f2b;color:#fff;text-align:center;padding:8px;font-weight:700;font-size:13.5px}
@@ -150,6 +150,32 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .dialer-bar i{display:block;height:100%;background:var(--green)}
 .dialer-line{padding:8px 0;border-bottom:1px solid var(--line)}
 .table-wrap{overflow-x:auto}
+</style>
+<style>
+/* Live10 fix: full screen mobile + install */
+html,body{width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip}
+body{min-height:100vh;min-height:100dvh;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.topbar{padding-top:calc(12px + env(safe-area-inset-top));padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+.wrap,.login-wrap{width:100%}
+img,video,canvas{max-width:100%}
+.table-scroll,.table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.modal{max-height:92vh;max-height:92dvh;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+@media(max-width:700px){
+  input,select,textarea{font-size:16px}
+  .wrap{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .login-wrap{padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right))}
+  .bottom-nav{padding-left:calc(4px + env(safe-area-inset-left));padding-right:calc(4px + env(safe-area-inset-right))}
+  .bottom-nav button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .grid.cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .two{grid-template-columns:1fr}
+  .kv{grid-template-columns:118px 1fr}
+  .bar-row{grid-template-columns:102px 1fr 40px}
+  .dialer-name{font-size:24px;overflow-wrap:anywhere}
+  .dialer-mobile{overflow-wrap:anywhere}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  .topbar img{width:42px;height:42px}
+}
+@media(min-width:701px){#pwa-install-wrap{bottom:calc(16px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -3685,38 +3711,82 @@ restoreSession();
 
 </script>
 <div id="pwa-offline">No internet — LoanBox data will load when connection returns.</div>
-<button id="pwa-install-btn" type="button">&#11015; Install App</button>
+<div id="pwa-install-wrap"><button id="pwa-install-btn" type="button">&#11015; Install App</button><button id="pwa-install-x" type="button" aria-label="Hide install button">&times;</button></div>
 <div id="pwa-ios-modal" role="dialog" aria-modal="true" aria-label="Install LoanBox on iPhone">
   <div class="sheet">
     <h3>Install LoanBox App</h3>
-    <p>1. Neeche <b>Share</b> button dabayein (box se teer wala nishaan).</p>
-    <p>2. <b>Add to Home Screen</b> chunein.</p>
-    <p>3. <b>Add</b> dabayein — LoanBox icon home screen par aa jayega.</p>
+    <div id="pwa-steps"></div>
     <button class="btn" type="button" onclick="document.getElementById('pwa-ios-modal').style.display='none'">Samajh gaya</button>
   </div>
 </div>
 <script>
 (function(){
+  var wrap=document.getElementById('pwa-install-wrap');
   var btn=document.getElementById('pwa-install-btn');
-  var installed = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  var modal=document.getElementById('pwa-ios-modal');
+  var steps=document.getElementById('pwa-steps');
+  function isInstalled(){
+    return window.matchMedia('(display-mode: standalone)').matches ||
+           window.matchMedia('(display-mode: fullscreen)').matches ||
+           window.navigator.standalone === true;
   }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(function(){});
+  }
+  var ua=navigator.userAgent||'';
+  var isIOS=/iphone|ipad|ipod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints>1);
+  var isAndroid=/android/i.test(ua);
+  var isSafari=/safari/i.test(ua) && !/crios|fxios|edgios|opios/i.test(ua);
+  var inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|; wv\)/i.test(ua);
   var deferred=null;
+  function showBtn(){
+    if (isInstalled()) { wrap.style.display='none'; return; }
+    try { if (sessionStorage.getItem('lb-install-hide')==='1') return; } catch(e){}
+    wrap.style.display='flex';
+  }
   window.addEventListener('beforeinstallprompt', function(e){
-    e.preventDefault(); deferred=e;
-    if (!installed) btn.style.display='block';
+    e.preventDefault(); deferred=e; showBtn();
   });
-  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
-  var isSafari=/safari/i.test(navigator.userAgent) && !/crios|fxios|edgios/i.test(navigator.userAgent);
-  if (isIOS && isSafari && !installed) btn.style.display='block';
+  window.addEventListener('appinstalled', function(){ deferred=null; wrap.style.display='none'; modal.style.display='none'; });
+  document.getElementById('pwa-install-x').addEventListener('click', function(){
+    wrap.style.display='none';
+    try { sessionStorage.setItem('lb-install-hide','1'); } catch(e){}
+  });
+  function stepHtml(){
+    if (inApp) return '<p>Ye page kisi app ke andar khula hai, yahan se install nahi hoga.</p>' +
+      '<p>1. Upar <b>⋮</b> ya <b>Share</b> dabayein.</p>' +
+      '<p>2. <b>Open in Chrome</b>' + (isIOS ? ' / <b>Open in Safari</b>' : '') + ' chunein.</p>' +
+      '<p>3. Wahan <b>Install App</b> button dabayein.</p>';
+    if (isIOS && isSafari) return '<p>1. Neeche <b>Share</b> button dabayein (box se teer wala nishaan).</p>' +
+      '<p>2. <b>Add to Home Screen</b> chunein.</p>' +
+      '<p>3. <b>Add</b> dabayein — LoanBox icon home screen par aa jayega, full screen khulega.</p>';
+    if (isIOS) return '<p>iPhone par install sirf <b>Safari</b> se hota hai.</p>' +
+      '<p>1. Ye link copy karke <b>Safari</b> mein kholein: <b>wasurekha.com/loanbox.html</b></p>' +
+      '<p>2. Neeche <b>Share</b> button dabayein.</p>' +
+      '<p>3. <b>Add to Home Screen</b> &rarr; <b>Add</b> dabayein.</p>';
+    if (isAndroid) return '<p>1. Upar right mein <b>⋮</b> (teen dot) dabayein.</p>' +
+      '<p>2. <b>Install app</b> ya <b>Add to Home screen</b> chunein.</p>' +
+      '<p>3. <b>Install</b> dabayein — LoanBox icon home screen par aa jayega, full screen khulega.</p>' +
+      '<p>Agar ye option na dikhe to page ek baar band karke Chrome mein dobara kholein.</p>';
+    return '<p>1. Browser ke address bar mein <b>Install</b> icon dabayein, ya <b>⋮</b> menu kholein.</p>' +
+      '<p>2. <b>Install LoanBox</b> / <b>Save and share &rarr; Install page as app</b> chunein.</p>';
+  }
   btn.addEventListener('click', function(){
-    if (deferred) { deferred.prompt(); deferred.userChoice.then(function(){ deferred=null; btn.style.display='none'; }); }
-    else if (isIOS) { document.getElementById('pwa-ios-modal').style.display='flex'; }
+    if (deferred) {
+      var d=deferred; deferred=null;
+      d.prompt();
+      d.userChoice.then(function(c){
+        if (c && c.outcome==='accepted') wrap.style.display='none';
+      }).catch(function(){});
+    } else {
+      steps.innerHTML=stepHtml();
+      modal.style.display='flex';
+    }
   });
-  window.addEventListener('appinstalled', function(){ btn.style.display='none'; });
+  modal.addEventListener('click', function(e){ if (e.target===modal) modal.style.display='none'; });
   function net(){ document.getElementById('pwa-offline').style.display = navigator.onLine ? 'none' : 'block'; }
   window.addEventListener('online',net); window.addEventListener('offline',net); net();
+  showBtn();
 })();
 </script>
 </body>
