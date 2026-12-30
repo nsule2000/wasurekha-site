@@ -138,7 +138,7 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 <style>
 .dialer-lead{max-width:640px;margin-left:auto;margin-right:auto}
 .dialer-name{font-size:28px;margin:12px 0 2px;color:var(--navy)}
-.dialer-mobile{font-size:22px;font-weight:800;letter-spacing:.5px}
+.dialer-mobile{display:block;font-size:22px;font-weight:800;letter-spacing:.5px;color:inherit;text-decoration:none}
 .dialer-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
 .dialer-meta div{background:var(--bg);border-radius:12px;padding:10px}
 .dialer-meta span{display:block;color:var(--muted);font-size:12px}
@@ -257,7 +257,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-payout-md-only-v6'
+  APP_VERSION: '2026-12-30-talktime-fix-v7'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1485,6 +1485,7 @@ async function dialerLoad() {
       d.telecallerId = out.telecallerId;
       d.category = out.category;
       d.showCallback = false;
+      if (out.current) dialerRestoreCallTimer(out.current.id);
     } else if (out && out.error === 'session_expired') {
       toast('Session expired — please login again.'); logout(true); return;
     } else {
@@ -1576,7 +1577,9 @@ function dialerHtml() {
       '<div class="row between"><span class="badge navy">' + esc(lead.category) +
       '</span>' + dialerBadge(lead) + '</div>' +
       '<h2 class="dialer-name">' + esc(lead.name || 'Customer') + '</h2>' +
-      '<div class="dialer-mobile">' + esc(lead.mobile) + '</div>' +
+      '<a class="dialer-mobile" href="tel:+91' + esc(lead.mobile) +
+      '" onclick="dialerCallStarted(' + Number(lead.id) + ')">' +
+      esc(lead.mobile) + '</a>' +
       '<div class="dialer-meta">' +
       (lead.city ? '<div><span>City</span><b>' + esc(lead.city) + '</b></div>' : '') +
       (lead.pincode ? '<div><span>Pincode</span><b>' + esc(lead.pincode) + '</b></div>' : '') +
@@ -1588,7 +1591,7 @@ function dialerHtml() {
       (lead.detail ? '<p class="muted small">' + esc(lead.detail) + '</p>' : '') +
       (lead.note ? '<p class="small"><b>Last note:</b> ' + esc(lead.note) + '</p>' : '') +
       '<a class="btn dialer-call" href="tel:+91' + esc(lead.mobile) +
-      '" onclick="dialerCallStarted()">Call Now</a>' +
+      '" onclick="dialerCallStarted(' + Number(lead.id) + ')">Call Now</a>' +
       '<div class="form-grid" style="margin-top:12px">' +
       txt('dialer-note', 'Call note (optional)', '', true) +
       sel('dialer-product', 'Product (if Interested)', PRODUCTS, product) +
@@ -2025,7 +2028,37 @@ function dialerChangeQueue() {
   d.data = null;
   dialerLoad();
 }
-function dialerCallStarted() { dialerState().callStartedAt = Date.now(); }
+/* Call ka samay phone mein bhi save rakho: call ke baad page
+   reload ho jaye (kam RAM wale phone par tab band ho jata hai)
+   to bhi talk time 0 na pade. Sirf usi lead ke liye, 1 ghante
+   se purana samay nahi chalega. */
+var DIALER_CALL_KEY = 'loanbox_dialer_call_started';
+function dialerCallStarted(leadId) {
+  var now = Date.now();
+  dialerState().callStartedAt = now;
+  try {
+    localStorage.setItem(DIALER_CALL_KEY, JSON.stringify({
+      leadId: Number(leadId) || 0, at: now }));
+  } catch (e) {}
+}
+function dialerRestoreCallTimer(leadId) {
+  var d = dialerState();
+  if (d.callStartedAt) return;
+  try {
+    var saved = JSON.parse(localStorage.getItem(DIALER_CALL_KEY) || 'null');
+    if (!saved) return;
+    var age = Date.now() - (Number(saved.at) || 0);
+    if (Number(saved.leadId) === Number(leadId) && age >= 0 && age < 3600000) {
+      d.callStartedAt = Number(saved.at);
+    } else {
+      localStorage.removeItem(DIALER_CALL_KEY);
+    }
+  } catch (e) {}
+}
+function dialerClearCallTimer() {
+  dialerState().callStartedAt = 0;
+  try { localStorage.removeItem(DIALER_CALL_KEY); } catch (e) {}
+}
 function dialerPause(p) {
   dialerState().paused = !!p;
   renderSection();
@@ -2037,6 +2070,10 @@ function dialerToggleCallback(show) {
 async function dialerSaveResult(result) {
   var d = dialerState();
   if (!d.data || !d.data.current || d.loading) return;
+  dialerRestoreCallTimer(d.data.current.id);
+  if (!d.callStartedAt && !confirm(
+      'Call Now was not tapped for this lead, so talk time will show 0. ' +
+      'Save the result anyway?')) return;
   var payload = { type: 'dialerResult', sessionToken: state.sessionToken,
     telecallerId: d.telecallerId, leadId: d.data.current.id, result: result,
     category: d.category, includeQueue: true,
@@ -2056,7 +2093,7 @@ async function dialerSaveResult(result) {
       toast(result === 'Interested'
         ? 'Lead created in Telecaller department.'
         : 'Saved: ' + result);
-      d.callStartedAt = 0;
+      dialerClearCallTimer();
       d.loading = false;
       /* Agla lead usi jawab mein aata hai — dusri load nahi */
       if (out.queue && out.queue.ok) {
@@ -2080,6 +2117,7 @@ async function dialerSaveResult(result) {
 async function dialerSkip() {
   var d = dialerState();
   if (!d.data || !d.data.current) return;
+  dialerClearCallTimer();
   try {
     var out = await postJson({ type: 'dialerSkip',
       sessionToken: state.sessionToken, telecallerId: d.telecallerId,
