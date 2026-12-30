@@ -68,12 +68,17 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .filters label{margin-top:0}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;background:var(--green2);color:var(--green)}
 .badge.amber{background:#fef3c7;color:var(--amber)}.badge.red{background:#fde8e8;color:var(--red)}.badge.navy{background:#e3ebf7;color:var(--navy)}.badge.grey{background:#eef2f7;color:#475569}
-.pipeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(225px,1fr);gap:11px;overflow-x:auto;padding-bottom:8px}
-.pipe-col{background:#eef2f7;border-radius:14px;padding:10px;min-height:120px}
-.pipe-col h4{margin:2px 2px 10px;font-size:13px;color:var(--navy);display:flex;justify-content:space-between}
-.case-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:9px;box-shadow:0 1px 4px rgba(18,40,75,.05)}
-.case-card .name{font-weight:900}.case-card .meta{font-size:12.5px;color:var(--muted);line-height:1.5;margin-top:2px}
-.case-card .amt{font-weight:900;color:var(--green)}
+.pipeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(205px,1fr);gap:8px;overflow-x:auto;padding-bottom:8px}
+.pipe-col{background:#eef2f7;border-radius:12px;padding:7px;min-height:90px}
+.pipe-col h4{margin:1px 2px 7px;font-size:12.5px;color:var(--navy);display:flex;justify-content:space-between}
+.case-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;box-shadow:0 1px 3px rgba(18,40,75,.05)}
+.case-card .name{font-weight:900;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.case-card .meta{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.case-card .amt{font-weight:900;color:var(--green);font-size:13px}
+.case-card .badge{padding:1px 7px;font-size:10.5px}
+.case-card .btn.small{padding:4px 10px;font-size:12px}
+.case-card .icon-btn{padding:4px 8px}
+@media(max-width:700px){.pipeline{grid-auto-columns:minmax(172px,1fr);gap:6px}.case-card{padding:6px 8px}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row.between{justify-content:space-between}
 .list-item{border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:10px;background:#fff}
 .muted{color:var(--muted);font-size:13px}.small{font-size:12.5px}
@@ -257,7 +262,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-leads-latest-v8'
+  APP_VERSION: '2026-12-30-hr-live-v9'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1284,6 +1289,7 @@ function navItems() {
   if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid']);
   items.push(['performance', 'Performance']);
   if (!isPartner()) items.push(['daily', 'Daily Reporting']);
+  if (!isPartner()) items.push(['hr', 'HR']);
   if (isAdmin()) items.push(['staff', 'Staff'], ['dsa', 'DSA Partner']);
   items.push(['reports', 'Reports'], ['eligibility', 'Eligibility Checker']);
   if (isAdmin()) items.push(['business', 'Business Details'], ['loginreport', 'Login Report'], ['audit', 'Audit Log']);
@@ -1333,12 +1339,337 @@ function renderSection() {
     dashboard: renderDashboard, reminder: renderReminder, dialer: renderDialer, leads: renderLeads, cases: renderCases,
     documents: renderDocuments, disbursement: renderDisbursement, pdd: renderPdd, dpd: renderDpd,
     payout: renderPayout, invoice: renderInvoice, grid: renderGrid, performance: renderPerformance,
-    daily: renderDaily, staff: renderStaff, dsa: renderDsa, reports: renderReports,
+    daily: renderDaily, hr: renderHr, staff: renderStaff, dsa: renderDsa, reports: renderReports,
     eligibility: renderEligibility, business: renderBusiness, loginreport: renderLoginReport,
     audit: renderAudit
   }[state.section];
   root.innerHTML = fn ? fn() : '<div class="empty">Section not found.</div>';
 }
+
+/* ---------------- HR module (2026-12-30) ----------------
+   Joining letter / ID card / work certificate / salary slip /
+   attendance / leave / HR policy. Pakka niyam: koi bhi
+   document bina MD ki anumati download nahi hoga. Staff sirf
+   anumati maang sakta hai; MD approve kare tabhi ek baar
+   download khulta hai (server bhi bina grant data nahi deta).
+   MD khud kabhi bhi download kar sakta hai. */
+var HR_DOC_LABELS = { joining: 'Joining Letter', idcard: 'ID Card',
+  certificate: 'Work Certificate', salaryslip: 'Salary Slip (Dec 2026)' };
+function hrStateUi() {
+  if (!state.hr) state.hr = { data: null, loading: false, error: '' };
+  return state.hr;
+}
+async function loadHr(force) {
+  var h = hrStateUi();
+  if (h.loading || (h.data && !force)) return;
+  h.loading = true; h.error = '';
+  try {
+    var out = await postJson({ type: 'hrData', sessionToken: state.sessionToken });
+    if (!out || !out.ok) {
+      h.error = out && out.error === 'session_expired'
+        ? 'Session expired — please login again.' : 'HR data could not load. Please try again.';
+    } else h.data = out;
+  } catch (e) { h.error = 'HR data could not load. Please check your internet connection.'; }
+  h.loading = false;
+  if (state.section === 'hr') renderSection();
+}
+function hrLimitNote(d) {
+  return d && d.limit
+    ? '<div class="card" style="border-color:#f3c2c2;background:#fff5f5"><b>Note:</b> ' +
+      'Aaj ki free limit khatm hai — HR dekh sakte hain, lekin request/save kal subah 5:30 ke baad hoga.</div>'
+    : '';
+}
+function hrPolicyHtml() {
+  return '<div class="card"><h3 style="margin-top:0">HR Policy</h3>' +
+    '<p><b>1. Documents — MD Permission Only.</b> Joining letter, ID card, work certificate, ' +
+    'salary slip — koi bhi HR document bina MD ki anumati download/issue nahi hoga. ' +
+    'Staff ko anumati maangni hogi; MD approve kare tabhi download khulega. Har download ka record rehta hai.</p>' +
+    '<p><b>2. Attendance.</b> Roz ki haziri LoanBox HR mein lagegi. Mahine ka summary HR section mein dikhega.</p>' +
+    '<p><b>3. Leave.</b> Chhutti HR section se maangi jayegi, MD approve karega. ' +
+    'Saal ki chhutti kitni hogi — MD ka faisla baki hai, abhi balance 0 dikhega.</p>' +
+    '<p><b>4. Salary.</b> Salary slip har mahine HR se milegi (MD anumati ke saath). ' +
+    'Professional Tax registration CA ke through hoga; number aane tak portal par PT nahi katega.</p>' +
+    '<p><b>5. ID Card.</b> Office mein ID card saath rakhein. Card kho jaye to MD ko turant batayein.</p>' +
+    '<p class="muted">Probation / notice period aur baki faisle MD ke tay karne par yahan judenge.</p></div>';
+}
+function hrAttText(a) {
+  a = a || {};
+  return 'Present ' + (a.present || 0) + ' · Absent ' + (a.absent || 0) +
+    ' · Half Day ' + (a.halfDay || 0) + ' · Paid Leave ' + (a.paidLeave || 0) +
+    ' · Unmarked ' + (a.unmarked || 0);
+}
+function renderHr() {
+  var h = hrStateUi();
+  if (!h.data && !h.loading && !h.error) loadHr(false);
+  if (h.loading && !h.data) return '<div class="empty">HR data load ho raha hai...</div>';
+  if (h.error && !h.data) {
+    return '<div class="empty">' + esc(h.error) +
+      '<br><br><button class="btn" onclick="loadHr(true)">Try Again</button></div>';
+  }
+  var d = h.data || {};
+  return hrLimitNote(d) + (isAdmin() ? renderHrAdmin(d) : renderHrStaff(d)) + hrPolicyHtml();
+}
+function renderHrAdmin(d) {
+  var staff = d.staff || [];
+  var pendDoc = (d.docRequests || []).filter(function (r) { return r.status === 'pending'; });
+  var pendLeave = (d.leaveRequests || []).filter(function (r) { return r.status === 'pending'; });
+  var gross = staff.reduce(function (s, r) { return s + (Number(r.gross) || 0); }, 0);
+  var html = '<div class="card"><h3 style="margin-top:0">HR — All Staff (' + staff.length + ')</h3>' +
+    '<p class="muted">Kul monthly gross: <b>' + fmtRs(gross) + '</b> · Document anumati baki: <b>' +
+    pendDoc.length + '</b> · Leave anumati baki: <b>' + pendLeave.length + '</b></p>' +
+    '<p class="muted">Download sirf MD ki anumati se — staff request karega, aap approve karenge, tabhi uska download khulega.</p></div>';
+  if (pendDoc.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Document Permission Requests</h3>' +
+      pendDoc.map(function (r) {
+        return '<div class="list-item"><b>' + esc(r.name) + '</b> — ' + esc(HR_DOC_LABELS[r.doc] || r.doc) +
+          '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn small" onclick="hrDecideDoc(\'' + escJs(r.id) + '\',true)">Approve</button>' +
+          '<button class="btn small secondary" onclick="hrDecideDoc(\'' + escJs(r.id) + '\',false)">Reject</button></div></div>';
+      }).join('') + '</div>';
+  }
+  if (pendLeave.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Leave Requests</h3>' +
+      pendLeave.map(function (r) {
+        return '<div class="list-item"><b>' + esc(r.name) + '</b> — ' + esc(r.from) + ' to ' + esc(r.to) +
+          (r.reason ? '<div class="muted">' + esc(r.reason) + '</div>' : '') +
+          '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn small" onclick="hrDecideLeave(\'' + escJs(r.id) + '\',true)">Approve</button>' +
+          '<button class="btn small secondary" onclick="hrDecideLeave(\'' + escJs(r.id) + '\',false)">Reject</button></div></div>';
+      }).join('') + '</div>';
+  }
+  html += '<div class="card"><h3 style="margin-top:0">Staff Documents, Attendance &amp; Salary</h3>' +
+    staff.map(function (r) {
+      var mark = ((d.attendanceMarks || {})[r.empId] || {})[d.today] || '';
+      return '<div class="list-item"><div style="display:flex;gap:12px;align-items:flex-start">' +
+        (r.photo ? '<img src="' + r.photo + '" alt="" style="width:54px;height:64px;object-fit:cover;border-radius:8px">' : '') +
+        '<div><b>' + esc(r.name) + '</b> <span class="muted">(' + esc(r.empId) + ')</span>' +
+        '<div class="muted">' + esc(r.designation || '-') + ' · ' + esc(r.dept || '-') +
+        ' · Joining: ' + esc(r.joining || 'baki hai') + ' · Blood: ' + esc(r.blood || '-') + '</div>' +
+        '<div class="muted">Gross: ' + fmtRs(r.gross) + ' · Dec attendance: ' + esc(hrAttText(r.attDec)) + '</div>' +
+        '<div class="muted">Aaj (' + esc(d.today || '') + '): <b>' + esc(mark || 'mark nahi huva') + '</b></div>' +
+        '</div></div>' +
+        '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">' +
+        Object.keys(HR_DOC_LABELS).map(function (doc) {
+          return '<button class="btn small secondary" onclick="hrDownloadDoc(\'' + escJs(r.empId) +
+            '\',\'' + doc + '\')">' + esc(HR_DOC_LABELS[doc]) + '</button>';
+        }).join('') +
+        ['Present', 'Absent', 'Leave', 'Half Day'].map(function (st) {
+          return '<button class="btn small" onclick="hrMark(\'' + escJs(r.empId) + '\',\'' + st +
+            '\')">Aaj ' + st + '</button>';
+        }).join('') + '</div></div>';
+    }).join('') + '</div>';
+  var decided = (d.leaveRequests || []).filter(function (r) { return r.status !== 'pending'; });
+  if (decided.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Leave History</h3>' +
+      decided.slice(0, 20).map(function (r) {
+        return '<div class="list-item"><b>' + esc(r.name) + '</b> — ' + esc(r.from) + ' to ' + esc(r.to) +
+          ' · <b>' + esc(r.status) + '</b></div>';
+      }).join('') + '</div>';
+  }
+  if ((d.downloads || []).length) {
+    html += '<div class="card"><h3 style="margin-top:0">Download Record</h3>' +
+      d.downloads.slice(0, 20).map(function (r) {
+        return '<div class="list-item">' + esc(r.name) + ' — ' + esc(HR_DOC_LABELS[r.doc] || r.doc) +
+          ' · by ' + esc(r.by) + ' · ' + esc(String(r.at || '').slice(0, 16).replace('T', ' ')) + '</div>';
+      }).join('') + '</div>';
+  }
+  return html;
+}
+function renderHrStaff(d) {
+  var me = d.me;
+  if (!me) {
+    return '<div class="empty">Aapka HR record abhi nahi bana hai. MD se baat karein.</div>';
+  }
+  var mark = (d.attendanceMarks || {})[d.today] || '';
+  var html = '<div class="card"><div style="display:flex;gap:14px;align-items:flex-start">' +
+    (me.photo ? '<img src="' + me.photo + '" alt="" style="width:72px;height:86px;object-fit:cover;border-radius:10px">' : '') +
+    '<div><h3 style="margin:0">' + esc(me.name) + '</h3>' +
+    '<div class="muted">' + esc(me.designation || '-') + ' · ' + esc(me.dept || '-') + ' · ' + esc(me.empId) + '</div>' +
+    '<div class="muted">Joining: ' + esc(me.joining || 'baki hai') + ' · Blood: ' + esc(me.blood || '-') + '</div>' +
+    '<div class="muted">Dec attendance: ' + esc(hrAttText(me.attDec)) + '</div>' +
+    '<div class="muted">Leave balance: <b>' + esc(me.leaveRemaining) + '</b></div>' +
+    '<div class="muted">Aaj (' + esc(d.today || '') + '): <b>' + esc(mark || 'mark nahi huva') + '</b></div>' +
+    (mark ? '' : '<button class="btn small" style="margin-top:8px" onclick="hrMarkMine()">Aaj Present Mark Karein</button>') +
+    '</div></div></div>';
+  html += '<div class="card"><h3 style="margin-top:0">My Documents</h3>' +
+    '<p class="muted">Download sirf MD ki anumati se hoga. Anumati maangein, MD approve kare tab download button khulega.</p>' +
+    Object.keys(HR_DOC_LABELS).map(function (doc) {
+      var reqs = (d.docRequests || []).filter(function (r) { return r.doc === doc; });
+      var open = reqs.filter(function (r) { return r.status === 'pending'; })[0];
+      var grant = reqs.filter(function (r) { return r.status === 'approved' && !r.used; })[0];
+      var btn = grant
+        ? '<button class="btn small" onclick="hrDownloadDoc(\'' + escJs(me.empId) + '\',\'' + doc + '\')">Download / Print</button>'
+        : open
+          ? '<span class="badge amber">MD anumati baki hai</span>'
+          : '<button class="btn small secondary" onclick="hrRequestDoc(\'' + doc + '\')">MD Se Anumati Maangein</button>';
+      return '<div class="list-item"><b>' + esc(HR_DOC_LABELS[doc]) + '</b>' +
+        '<div style="margin-top:8px">' + btn + '</div></div>';
+    }).join('') + '</div>';
+  html += '<div class="card"><h3 style="margin-top:0">Leave Apply</h3>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+    '<div><label>From</label><input id="hr-leave-from" type="date"></div>' +
+    '<div><label>To</label><input id="hr-leave-to" type="date"></div></div>' +
+    '<div style="margin-top:10px"><label>Reason</label><input id="hr-leave-reason" type="text" placeholder="Chhutti ki wajah"></div>' +
+    '<button class="btn" style="margin-top:12px" onclick="hrApplyLeave()">Leave Maangein</button>' +
+    ((d.leaveRequests || []).length
+      ? '<div style="margin-top:14px">' + d.leaveRequests.map(function (r) {
+          return '<div class="list-item">' + esc(r.from) + ' to ' + esc(r.to) +
+            ' · <b>' + esc(r.status) + '</b>' +
+            (r.reason ? '<div class="muted">' + esc(r.reason) + '</div>' : '') + '</div>';
+        }).join('') + '</div>'
+      : '') + '</div>';
+  return html;
+}
+async function hrPost(payload, okMsg) {
+  try {
+    payload.sessionToken = state.sessionToken;
+    var out = await postJson(payload);
+    if (!out || !out.ok) {
+      toast(out && out.error === 'daily_write_limit'
+        ? 'Aaj ki free limit khatm hai — kal subah 5:30 ke baad hoga.'
+        : out && out.error === 'md_permission_required'
+          ? 'Download sirf MD ki anumati se hoga.'
+          : 'Nahi huva. Dobara try karein.');
+      return null;
+    }
+    if (okMsg) toast(okMsg);
+    return out;
+  } catch (e) { toast('Internet check karke dobara try karein.'); return null; }
+}
+async function hrRequestDoc(doc) {
+  if (await hrPost({ type: 'hrDocRequest', doc: doc }, 'Anumati maang li gayi hai.')) loadHr(true);
+}
+async function hrDecideDoc(id, approve) {
+  if (await hrPost({ type: 'hrDocDecide', requestId: id, approve: approve },
+    approve ? 'Anumati mil gayi — staff download kar sakta hai.' : 'Request reject kar di.')) loadHr(true);
+}
+async function hrDecideLeave(id, approve) {
+  if (await hrPost({ type: 'hrLeaveDecide', requestId: id, approve: approve },
+    approve ? 'Leave approve ho gayi.' : 'Leave reject kar di.')) loadHr(true);
+}
+async function hrApplyLeave() {
+  var from = $('hr-leave-from').value, to = $('hr-leave-to').value;
+  var reason = $('hr-leave-reason').value.trim();
+  if (!from || !to) { toast('From aur To date chunein.'); return; }
+  if (await hrPost({ type: 'hrLeaveApply', from: from, to: to, reason: reason },
+    'Leave request bhej di gayi hai.')) loadHr(true);
+}
+async function hrMark(empId, status) {
+  if (await hrPost({ type: 'hrAttendanceMark', empId: empId, status: status },
+    'Attendance mark ho gayi.')) loadHr(true);
+}
+async function hrMarkMine() {
+  var me = hrStateUi().data && hrStateUi().data.me;
+  if (me) hrMark(me.empId, 'Present');
+}
+function hrLogoSrc() {
+  var img = document.querySelector('img[alt="Wasurekha logo"]');
+  return img ? img.src : '';
+}
+async function hrDownloadDoc(empId, doc) {
+  var out = await hrPost({ type: 'hrDownload', empId: empId, doc: doc }, '');
+  if (!out || !out.record) return;
+  var w = window.open('', '_blank');
+  if (!w) { toast('Print window nahi khula. Browser mein popup allow karein.'); return; }
+  w.document.write(hrDocHtml(doc, out.record));
+  w.document.close();
+  loadHr(true);
+}
+function hrDocShell(title, body) {
+  return '<html><head><title>' + esc(title) + '</title><style>' +
+    'body{font-family:Arial,Helvetica,sans-serif;margin:36px;color:#241016}' +
+    '.doc{max-width:760px;margin:0 auto;border:2px solid #701a08;border-radius:12px;padding:26px;box-sizing:border-box}' +
+    '.head{display:flex;gap:16px;align-items:center;border-bottom:3px solid #159a12;padding-bottom:14px;margin-bottom:18px}' +
+    '.head img{width:74px;height:74px;object-fit:contain}' +
+    '.brand{font-size:26px;font-weight:900;color:#701a08;letter-spacing:.04em}' +
+    '.tag{font-size:12px;font-weight:800;color:#b81e06;letter-spacing:.22em}' +
+    '.small{font-size:12.5px;color:#444;line-height:1.6}' +
+    'h2{text-align:center;color:#701a08}table{width:100%;border-collapse:collapse;font-size:13.5px}' +
+    'td,th{border:1px solid #d8c9c2;padding:9px 10px;text-align:left}th{background:#701a08;color:#fff}' +
+    '.r{text-align:right}.sign{display:flex;justify-content:space-between;align-items:flex-end;margin-top:44px}' +
+    '.foot{margin-top:22px;border-top:1px solid #d8c9c2;padding-top:8px;font-size:11.5px;color:#666}' +
+    '@media print{body{margin:0}.doc{border:0}}' +
+    '</style></head><body><div class="doc">' +
+    '<div class="head">' + (hrLogoSrc() ? '<img src="' + hrLogoSrc() + '" alt="Wasurekha logo">' : '') +
+    '<div><div class="brand">WASUREKHA</div><div class="tag">PROPERTY &amp; LOANS</div>' +
+    '<div class="small">Wasurekha Property Solution<br>2nd Floor, Mahaveer Market, Near Hotel Sher-E-Punjab, ' +
+    'Shyam Chowk, Opp. JD Mall, Amravati - 444601<br>Phone: 8411908886, 8600565332</div></div></div>' +
+    body +
+    '<div class="foot">Download / Issue: MD Permission Only — staff cannot download this document without MD approval.</div>' +
+    '</div><script>window.print()<\/script></body></html>';
+}
+function hrDocHtml(doc, r) {
+  var today = new Date().toLocaleDateString('en-IN');
+  if (doc === 'idcard') {
+    return hrDocShell('ID Card — ' + r.name,
+      '<h2>Employee ID Card</h2><div style="text-align:center">' +
+      (r.photo ? '<img src="' + r.photo + '" style="width:130px;height:156px;object-fit:cover;border:2px solid #701a08;border-radius:10px">' : '') +
+      '<h3 style="margin:12px 0 4px">' + esc(r.name) + '</h3>' +
+      '<div>' + esc(r.designation || '-') + ' · ' + esc(r.dept || '-') + '</div>' +
+      '<table style="margin-top:16px;text-align:left">' +
+      '<tr><td>Employee ID</td><td><b>' + esc(r.empId) + '</b></td></tr>' +
+      '<tr><td>Joining Date</td><td>' + esc(r.joining || '-') + '</td></tr>' +
+      '<tr><td>Blood Group</td><td>' + esc(r.blood || '-') + '</td></tr>' +
+      '<tr><td>Emergency Contact</td><td>' + esc(r.emergency || '-') + '</td></tr></table>' +
+      '<div class="sign"><div class="small">Issue Date: ' + esc(today) + '</div>' +
+      '<div style="text-align:right"><div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
+      'For Wasurekha Property Solution<br><b>Authorised Signatory</b></div></div></div></div>');
+  }
+  if (doc === 'salaryslip') {
+    var s = r.slip || {};
+    var row = function (label, val, bold) {
+      return '<tr><td' + (bold ? ' style="font-weight:700"' : '') + '>' + label +
+        '</td><td class="r"' + (bold ? ' style="font-weight:700"' : '') + '>' + val + '</td></tr>';
+    };
+    return hrDocShell('Salary Slip — ' + r.name,
+      '<h2>Salary Slip — December 2026</h2>' +
+      '<table><tr><td>Employee</td><td><b>' + esc(r.name) + '</b> (' + esc(r.empId) + ')</td></tr>' +
+      '<tr><td>Designation / Department</td><td>' + esc(r.designation || '-') + ' / ' + esc(r.dept || '-') + '</td></tr>' +
+      '<tr><td>Attendance (Dec)</td><td>' + esc(hrAttText(r.attDec)) + '</td></tr>' +
+      '<tr><td>Payable Days</td><td>' + esc(s.payableDays == null ? '-' : s.payableDays) + '</td></tr></table>' +
+      '<table style="margin-top:14px"><tr><th>Description</th><th class="r">Amount</th></tr>' +
+      row('Monthly Gross', fmtRs(r.gross)) +
+      row('Earned (as on 28 Dec data)', fmtRs(s.earned)) +
+      row('Deductions', '- ' + fmtRs(s.deductions)) +
+      row('Previous Balance', fmtRs(s.prevBalance)) +
+      row('Payments / Advance', '- ' + fmtRs(s.payments)) +
+      row('Net Payable', fmtRs(s.net), true) + '</table>' +
+      '<p class="small">Ye slip 28 Dec 2026 tak ke data par hai; poora mahina hone par rakam badal sakti hai. ' +
+      'Professional Tax registration CA ke through hoga.</p>' +
+      '<div class="sign"><div class="small">Computer-generated slip.</div>' +
+      '<div style="text-align:right"><div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
+      'For Wasurekha Property Solution<br><b>Authorised Signatory</b></div></div></div>');
+  }
+  if (doc === 'certificate') {
+    return hrDocShell('Work Certificate — ' + r.name,
+      '<h2>Work Certificate</h2>' +
+      '<p>Ye pramanit kiya jata hai ki <b>' + esc(r.name) + '</b> Wasurekha Property Solution, Amravati mein ' +
+      '<b>' + esc(r.designation || 'staff') + '</b> (' + esc(r.dept || '-') + ' department) ke pad par ' +
+      (r.joining ? '<b>' + esc(r.joining) + '</b> se ' : '') + 'kaam kar rahe hain.</p>' +
+      '<p>Employee ID: <b>' + esc(r.empId) + '</b></p>' +
+      '<p>Ye certificate unke maangne par diya gaya hai.</p>' +
+      '<div class="sign"><div class="small">Date: ' + esc(today) + '<br>Place: Amravati</div>' +
+      '<div style="text-align:right"><div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
+      'For Wasurekha Property Solution<br><b>Nitin Wasudevrao Sule</b><br>Proprietor</div></div></div>');
+  }
+  return hrDocShell('Joining Letter — ' + r.name,
+    '<h2>Joining / Appointment Letter</h2>' +
+    '<p class="small">Date: ' + esc(today) + '</p>' +
+    '<p>Dear <b>' + esc(r.name) + '</b>,</p>' +
+    '<p>Aapko Wasurekha Property Solution, Amravati mein <b>' + esc(r.designation || 'staff') +
+    '</b> (' + esc(r.dept || '-') + ' department) ke pad par niyukt kiya jata hai' +
+    (r.joining ? ', joining date <b>' + esc(r.joining) + '</b>' : '') + '.</p>' +
+    '<table><tr><td>Employee ID</td><td><b>' + esc(r.empId) + '</b></td></tr>' +
+    '<tr><td>Monthly Gross Salary</td><td>' + fmtRs(r.gross) + '</td></tr>' +
+    '<tr><td>Basic / DA</td><td>' + fmtRs(r.basic) + '</td></tr>' +
+    '<tr><td>Special Allowance</td><td>' + fmtRs(r.special) + '</td></tr></table>' +
+    '<p class="small">Probation / notice period aur baki shartein MD ke tay karne par alag se batayi jayengi. ' +
+    'Office ke niyam aur HR policy ka palan karna hoga.</p>' +
+    '<div class="sign"><div class="small">Accepted by:<br><br>__________________<br>' + esc(r.name) + '</div>' +
+    '<div style="text-align:right"><div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
+    'For Wasurekha Property Solution<br><b>Nitin Wasudevrao Sule</b><br>Proprietor</div></div></div>');
+}
+
 /* ---------------- Modal / form helpers ---------------- */
 function openModal(html) { $('modal-box').innerHTML = html; $('modal-bg').classList.add('open'); }
 function closeModal() { $('modal-bg').classList.remove('open'); $('modal-box').innerHTML = ''; }
@@ -2592,16 +2923,21 @@ function renderCases() {
 function caseCard(c) {
   var pdd = ensurePdd(c);
   var pddPend = pdd.items.filter(function (i) { return i.status !== 'Cleared'; }).length;
-  return '<div class="case-card"><div class="row between"><span class="name">' + esc(c.customerName) + '</span>' +
+  /* Compact card (2026-12-30): naam, stage, rakam, bank ek
+     nazar mein; Kholein/WhatsApp/call button wahi, jagah kam. */
+  return '<div class="case-card"><div class="row between" style="gap:6px;flex-wrap:nowrap">' +
+    '<span class="name">' + esc(c.customerName) + '</span>' +
     stageBadge(canonicalStage(c.stage)) + '</div>' +
-    '<div class="meta">' + esc(c.id) + ' • ' + esc(c.product || '') + '<br>' +
-    esc(c.bank || 'Bank not selected') + ' • ' + esc(caseDept(c) || 'No department') + '<br>' +
-    (c.phone ? esc(c.phone) + '<br>' : '') +
-    (pddPend ? '<span class="badge amber">PDD ' + pddPend + ' pending</span> ' : '') +
+    '<div class="meta"><span class="amt">' +
+    fmtRsShort(disbAmount(c) || sanctionAmount(c) || c.amount) + '</span> • ' +
+    esc(c.bank || 'Bank not selected') + '</div>' +
+    '<div class="meta">' + esc(c.id) + ' • ' + esc(c.product || '') +
+    (caseDept(c) ? ' • ' + esc(caseDept(c)) : '') +
+    (pddPend ? ' <span class="badge amber">PDD ' + pddPend + '</span>' : '') +
     (c.dpd && Number(c.dpd.days) > 0 && c.dpd.status !== 'Regular'
-      ? '<span class="badge red">DPD ' + esc(c.dpd.days) + ' din</span>' : '') +
-    '</div><div class="amt">' + fmtRsShort(disbAmount(c) || sanctionAmount(c) || c.amount) + '</div>' +
-    '<div class="row" style="margin-top:8px">' +
+      ? ' <span class="badge red">DPD ' + esc(c.dpd.days) + 'd</span>' : '') +
+    '</div>' +
+    '<div class="row" style="margin-top:5px;gap:6px">' +
     '<button class="btn small" onclick="openCaseDetail(\'' + escJs(c.id) + '\')">Kholein</button>' +
     waBtn(c.phone) + callBtn(c.phone) + '</div></div>';
 }
@@ -4196,26 +4532,68 @@ function renderLoginReport() {
   if (!isAdmin()) return '<div class="empty">Login Report is visible to the MD only.</div>';
   var f = state.filters;
   var rows = loginReportRows(f.loginFrom, f.loginTo);
-  var counts = {};
-  rows.forEach(function (r) { if (!r.onlyFails) counts[r.id] = (counts[r.id] || 0) + 1; });
-  var html = '<h2>Login Report</h2><p class="muted">Who logged in/out and when, how many times, total time, and wrong-password attempts.</p>' +
+  var html = '<h2>Login Report</h2><p class="muted">Naam par click karein — us vyakti ki login/logout detail khulegi.</p>' +
     '<div class="filters">' +
     '<div><label>From date</label><input type="date" value="' + esc(f.loginFrom) + '" onchange="state.filters.loginFrom=this.value;renderSection()"></div>' +
     '<div><label>To date</label><input type="date" value="' + esc(f.loginTo) + '" onchange="state.filters.loginTo=this.value;renderSection()"></div>' +
     '</div>';
   if (!rows.length) return html + '<div class="empty">No login records in this period.</div>';
-  return html + '<div class="card table-scroll"><table><tr><th>Naam / ID</th><th>Role / Department</th>' +
-    '<th>Login Time</th><th>Logout Time</th><th>Total Time</th><th>Logins</th><th>Wrong Password</th></tr>' +
-    rows.map(function (r) {
-      return '<tr><td><b>' + esc(r.name || r.id) + '</b><div class="muted small">' + esc(r.id) + '</div></td>' +
-        '<td>' + esc(r.role === 'admin' ? 'MD' : r.role === 'partner' ? 'DSA' : 'Staff') +
-          (r.dept ? ' • ' + esc(r.dept) : '') + '</td>' +
-        '<td>' + (r.onlyFails ? 'Not logged in (' + esc(r.loginAt) + ')' : esc(new Date(r.loginAt).toLocaleString('en-IN'))) + '</td>' +
-        '<td>' + (r.logoutAt ? esc(new Date(r.logoutAt).toLocaleString('en-IN')) : '—') + '</td>' +
-        '<td>' + (r.durationMin == null ? '—' : r.durationMin + ' minute') + '</td>' +
-        '<td>' + (counts[r.id] || 0) + '</td>' +
-        '<td>' + (r.failsThatDay ? '<b style="color:var(--red)">' + r.failsThatDay + '</b>' : '0') + '</td></tr>';
-    }).join('') + '</table></div>';
+  /* Naam-wise (2026-12-30 user): pehle sirf naam ki list,
+     naam par click karne par usi ki detail. Lambi list nahi. */
+  var people = {}, order = [];
+  rows.forEach(function (r) {
+    var key = r.role + '|' + String(r.id || '').toLowerCase();
+    if (!people[key]) {
+      people[key] = { key: key, id: r.id, role: r.role, name: r.name || '', dept: r.dept || '',
+        sessions: [], fails: 0, lastLogin: '' };
+      order.push(key);
+    }
+    var person = people[key];
+    if (r.name) person.name = r.name;
+    if (r.dept) person.dept = r.dept;
+    if (r.onlyFails) person.fails += r.failsThatDay || 0;
+    else {
+      person.sessions.push(r);
+      if (String(r.loginAt) > person.lastLogin) person.lastLogin = r.loginAt;
+    }
+  });
+  /* Galat password ginati: ek din ki koshish ek hi baar gino */
+  var failDays = {};
+  rows.forEach(function (r) {
+    if (r.onlyFails || !r.failsThatDay) return;
+    var dk = r.role + '|' + String(r.id || '').toLowerCase() + '|' + String(r.loginAt).slice(0, 10);
+    if (!failDays[dk]) { failDays[dk] = 1; people[r.role + '|' + String(r.id || '').toLowerCase()].fails += r.failsThatDay; }
+  });
+  order.sort(function (a, b) {
+    return String(people[b].lastLogin).localeCompare(String(people[a].lastLogin));
+  });
+  var openKey = state.loginReportOpen || '';
+  return html + '<div class="card">' + order.map(function (key) {
+    var person = people[key];
+    var open = openKey === key;
+    var roleLabel = person.role === 'admin' ? 'MD' : person.role === 'partner' ? 'DSA' : 'Staff';
+    var head = '<div class="list-item" style="margin-bottom:8px;cursor:pointer" ' +
+      'onclick="state.loginReportOpen = state.loginReportOpen === \'' + escJs(key) + '\' ? \'\' : \'' + escJs(key) + '\';renderSection()">' +
+      '<div class="row between"><b>' + esc(person.name || person.id) + '</b>' +
+      '<span class="badge ' + (open ? '' : 'grey') + '">' + (open ? 'Band Karein' : 'Detail Dekhein') + '</span></div>' +
+      '<div class="muted small">' + esc(roleLabel) + (person.dept ? ' • ' + esc(person.dept) : '') +
+      ' • ' + esc(person.id) + ' • Logins: ' + person.sessions.length +
+      (person.lastLogin ? ' • Aakhri login: ' + esc(new Date(person.lastLogin).toLocaleString('en-IN')) : ' • Login nahi huva') +
+      (person.fails ? ' • <b style="color:var(--red)">Galat password: ' + person.fails + '</b>' : '') +
+      '</div></div>';
+    if (!open) return head;
+    var detail = person.sessions.length
+      ? '<div class="table-scroll" style="margin:0 0 12px"><table><tr><th>Login Time</th><th>Logout Time</th>' +
+        '<th>Total Time</th><th>Wrong Password (us din)</th></tr>' +
+        person.sessions.map(function (r) {
+          return '<tr><td>' + esc(new Date(r.loginAt).toLocaleString('en-IN')) + '</td>' +
+            '<td>' + (r.logoutAt ? esc(new Date(r.logoutAt).toLocaleString('en-IN')) : '—') + '</td>' +
+            '<td>' + (r.durationMin == null ? '—' : r.durationMin + ' minute') + '</td>' +
+            '<td>' + (r.failsThatDay ? '<b style="color:var(--red)">' + r.failsThatDay + '</b>' : '0') + '</td></tr>';
+        }).join('') + '</table></div>'
+      : '<div class="empty" style="margin-bottom:12px">Is samay mein login nahi huva, sirf galat password koshish hui.</div>';
+    return head + detail;
+  }).join('') + '</div>';
 }
 function renderAudit() {
   if (!isAdmin()) return '<div class="empty">Audit Log is visible to the MD only.</div>';
