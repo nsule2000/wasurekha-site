@@ -257,7 +257,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-case-id-fix-v5'
+  APP_VERSION: '2026-12-30-payout-md-only-v6'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -569,12 +569,27 @@ function waBtn(phone, text) {
 }
 function callBtn(phone) { var m = mobile10(phone); return m.length === 10 ? '<a class="btn icon-btn call" title="Call" aria-label="Call" href="tel:+91' + m + '">' + ICONS.call + '</a>' : ''; }
 function stageBadge(stage) {
+  stage = displayStage(stage);
   var cls = stage === 'Disbursement' || stage === 'Payout' ? '' : stage === 'Rejected' ? 'red' : stage === 'Sanction' ? 'navy' : 'amber';
   return '<span class="badge ' + cls + '">' + esc(stage) + '</span>';
 }
 function isAdmin() { return state.user && state.user.role === 'admin'; }
 function isStaff() { return state.user && state.user.role === 'staff'; }
 function isPartner() { return state.user && state.user.role === 'partner'; }
+/* Payout sirf MD: staff/DSA ko Payout stage, pipeline column,
+   filter ya form option kahin nahi dikhega — department chahe
+   koi bhi ho. Payout stage wala case staff ko Disbursement
+   stage mein dikhta hai; asal stage server par surakshit hai
+   aur staff ke save se badalta nahi. */
+function visibleStages() {
+  return isAdmin() ? STAGES : STAGES.filter(function (x) { return x !== 'Payout'; });
+}
+function visibleAllStages() { return visibleStages().concat(['Rejected']); }
+function displayStage(stage) {
+  var st = canonicalStage(stage);
+  return (!isAdmin() && st === 'Payout') ? 'Disbursement' : st;
+}
+var MD_ONLY_SECTIONS = ['payout', 'invoice', 'grid', 'business', 'loginreport', 'audit', 'staff', 'dsa'];
 function staffName(id) {
   var s = state.db.staff.filter(function (x) { return String(x.id) === String(id); })[0];
   return s ? s.name : (id || '');
@@ -1266,6 +1281,7 @@ function renderNav() {
   }).join('');
 }
 function showSection(name) {
+  if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(name) !== -1) name = 'dashboard';
   state.section = name;
   renderNav();
   renderSection();
@@ -1291,6 +1307,7 @@ function debouncedSearchRender(filterKey, value, inputId) {
 }
 function renderSection() {
   if (!state.user) return;
+  if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(state.section) !== -1) state.section = 'dashboard';
   if (state.mustChangePassword) { showForcedPasswordChange(state.user); return; }
   var root = $('section-root');
   var fn = {
@@ -1359,7 +1376,7 @@ function dashGoCases(stage, month) {
   showSection('cases');
 }
 function dashGo(section) {
-  if (section === 'payout' && !isAdmin()) { dashGoCases('Payout'); return; }
+  if (section === 'payout' && !isAdmin()) { showSection('dashboard'); return; }
   showSection(section);
 }
 function dashBar(kind, value) {
@@ -2192,7 +2209,11 @@ function renderDashboard() {
     'Payout': goSec('payout', 'Open Payout / Khata')
   };
   html += '<div class="card" style="margin-top:12px"><h3>Case Pipeline (total)</h3><div class="grid cards">' +
-    STAGES.map(function (st, i) { return statCard(s.pipeline[i], st, '', pipeGo[st]); }).join('') + '</div></div>';
+    visibleStages().map(function (st) {
+      var n = s.pipeline[STAGES.indexOf(st)];
+      if (!isAdmin() && st === 'Disbursement') n += s.pipeline[STAGES.indexOf('Payout')];
+      return statCard(n, st, '', pipeGo[st]);
+    }).join('') + '</div></div>';
   html += '<div class="grid two" style="margin-top:12px">' +
     '<div class="card"><h3>Bank-wise Case (this month)</h3>' + barRows(s.byBank, 'bank') + '</div>' +
     '<div class="card"><h3>Staff-wise Case (this month)</h3>' + barRows(s.byStaff, 'staff') + '</div>' +
@@ -2217,7 +2238,7 @@ function reminderItems() {
   });
   visibleCases().forEach(function (c) {
     if (c.followUpDate && c.followUpDate <= today && canonicalStage(c.stage) !== 'Rejected') {
-      items.push({ kind: 'Case Follow-up', title: c.customerName, sub: c.id + ' • ' + canonicalStage(c.stage),
+      items.push({ kind: 'Case Follow-up', title: c.customerName, sub: c.id + ' • ' + displayStage(c.stage),
         date: c.followUpDate, phone: c.phone, overdue: c.followUpDate < today, caseId: c.id });
     }
     ensurePdd(c).items.forEach(function (i) {
@@ -2452,6 +2473,7 @@ function filteredCases() {
 }
 function caseFiltersHtml() {
   var f = state.filters;
+  if (!isAdmin() && f.caseStage === 'Payout') f.caseStage = 'All';
   var banks = ['All'].concat(BANKS);
   return '<div class="filters">' +
     '<div><label>Search (name/mobile/Case ID/LAN)</label><input id="case-search" value="' + esc(f.caseQ) + '" oninput="debouncedSearchRender(\'caseQ\',this.value,\'case-search\')"></div>' +
@@ -2464,7 +2486,7 @@ function caseFiltersHtml() {
         return '<option value="' + esc(s.id) + '"' + (f.caseStaff === String(s.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') + '</select></div>' +
     '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;state.filters.caseStages=null;renderSection()">' +
-      ['All'].concat(ALL_STAGES).map(function (s) { return '<option' + (f.caseStage === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+      ['All'].concat(visibleAllStages()).map(function (s) { return '<option' + (f.caseStage === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
     '<div><label>From date</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;renderSection()"></div>' +
     '<div><label>To date</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;renderSection()"></div>' +
     '</div>';
@@ -2502,8 +2524,8 @@ function renderCases() {
           '<td><button class="btn small secondary" onclick="openCaseDetail(\'' + escJs(c.id) + '\')">Kholein</button></td></tr>';
       }).join('') + '</table></div>';
   }
-  html += '<div class="pipeline">' + STAGES.concat(['Rejected']).map(function (stage) {
-    var col = list.filter(function (c) { return canonicalStage(c.stage) === stage; });
+  html += '<div class="pipeline">' + visibleStages().concat(['Rejected']).map(function (stage) {
+    var col = list.filter(function (c) { return displayStage(c.stage) === stage; });
     return '<div class="pipe-col"><h4>' + esc(stage) + '<span>' + col.length + '</span></h4>' +
       (col.length ? col.map(caseCard).join('') : '<div class="muted small">No cases</div>') + '</div>';
   }).join('') + '</div>';
@@ -2546,7 +2568,7 @@ function openCaseForm(id, asDraft, fromLead) {
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
     fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : lead ? lead.amount : '', 'number') +
-    sel('cf-stage', 'Stage', ALL_STAGES, c ? canonicalStage(c.stage) : 'Lead') +
+    sel('cf-stage', 'Stage', visibleAllStages(), c ? displayStage(c.stage) : 'Lead') +
     sel('cf-dept', 'Department', [['', 'No department']].concat(DEPARTMENTS), dept) +
     sel('cf-staff', 'Assigned Staff', [['', 'Not assigned']].concat(state.db.staff
       .filter(function (s) { return s.active !== false; })
@@ -2591,6 +2613,10 @@ async function saveCaseForm(id, asDraft, fromLead) {
   c.bank = val('cf-bank');
   c.amount = num('cf-amount');
   c.stage = val('cf-stage');
+  /* Payout stage sirf MD badal sakta hai: staff ke edit se
+     Payout stage wala case Disbursement par nahi girega. */
+  if (!isAdmin() && oldStage === 'Payout') c.stage = 'Payout';
+  if (!isAdmin() && c.stage === 'Payout') c.stage = 'Disbursement';
   c.dept = val('cf-dept') || productDept(c.product);
   c.assignedStaffId = val('cf-staff');
   c.staffName = staffName(c.assignedStaffId);
@@ -2629,6 +2655,7 @@ async function publishDraft(id) {
 var caseTab = 'info';
 function openCaseDetail(id, tab) {
   var c = findCase(id); if (!c) return;
+  if (!isAdmin() && tab === 'payout') tab = 'info';
   caseTab = tab || 'info';
   ensureDocuments(c); ensurePdd(c);
   if (!Array.isArray(c.bankLogins)) c.bankLogins = [];
@@ -2675,7 +2702,7 @@ function caseInfoHtml(c) {
     '<b>Follow-up</b><span>' + esc(c.followUpDate || '—') + '</span>' +
     '<b>Note</b><span>' + esc(c.note || '—') + '</span></div>' +
     '<div class="form-grid">' +
-    sel('st-stage', 'Stage badlein', ALL_STAGES, canonicalStage(c.stage)) +
+    sel('st-stage', 'Stage badlein', visibleAllStages(), displayStage(c.stage)) +
     fld('st-follow', 'Follow-up date', c.followUpDate, 'date') +
     txt('st-note', 'Stage note', '', true) + '</div>' +
     '<div class="row" style="margin-top:10px">' +
@@ -2696,9 +2723,11 @@ async function saveStageForm(id) {
         '\n\nMove the case to Bank Login anyway?')) return;
   }
   var old = canonicalStage(c.stage);
+  if (!isAdmin() && old === 'Payout') newStage = 'Payout';
+  if (!isAdmin() && newStage === 'Payout') newStage = 'Disbursement';
   c.stage = newStage;
   c.followUpDate = val('st-follow');
-  caseHistory(c, newStage, val('st-note') || ('Stage: ' + old + ' -> ' + newStage));
+  caseHistory(c, displayStage(newStage), val('st-note') || ('Stage: ' + displayStage(old) + ' -> ' + displayStage(newStage)));
   if (newStage === 'Disbursement' && !ensurePdd(c).items.length) {
     var due = new Date(); due.setDate(due.getDate() + 30);
     var dueIso = due.toISOString().slice(0, 10);
@@ -2927,8 +2956,10 @@ function casePddHtml(c) {
   var today = todayIso();
   var ready = pddReadyForPayout(c);
   var html = ready
-    ? '<div class="ok-box"><b>PDD + OTC both clear — this case is ready for payout.</b></div>'
-    : '<div class="note-box">The case is ready for payout only when all PDD items are Cleared and OTC is Clear.</div>';
+    ? '<div class="ok-box"><b>PDD + OTC both clear' + (isAdmin() ? ' — this case is ready for payout.' : ' — PDD/OTC complete.') + '</b></div>'
+    : '<div class="note-box">' + (isAdmin()
+        ? 'The case is ready for payout only when all PDD items are Cleared and OTC is Clear.'
+        : 'PDD/OTC is complete only when all PDD items are Cleared and OTC is Clear.') + '</div>';
   if (!pdd.items.length) {
     html += '<div class="empty">PDD list not created yet (it is created automatically on disbursement).</div>' +
       '<button class="btn" style="margin-top:10px" onclick="createPddList(\'' + escJs(c.id) + '\')">PDD List Create</button>';
@@ -3018,7 +3049,7 @@ async function saveOtc(id) {
   pdd.note = val('otc-note');
   await saveCase(c, 'OTC sthiti', c.id + ' • OTC ' + pdd.otcStatus);
   openCaseDetail(id, 'pdd');
-  if (pddReadyForPayout(c)) toast('PDD + OTC clear — case is ready for payout.');
+  if (pddReadyForPayout(c)) toast(isAdmin() ? 'PDD + OTC clear — case is ready for payout.' : 'PDD + OTC clear — PDD/OTC complete.');
 }
 function renderPdd() {
   var today = todayIso();
@@ -3032,12 +3063,13 @@ function renderPdd() {
     }
   });
   rows.sort(function (a, b) { return b.overdue - a.overdue; });
-  var html = '<h2>PDD / OTC Follow-up</h2><p class="muted">PDD items, due dates and OTC status for disbursed cases. Both clear = ready for payout.</p>';
+  var html = '<h2>PDD / OTC Follow-up</h2><p class="muted">PDD items, due dates and OTC status for disbursed cases. Both clear = ' +
+    (isAdmin() ? 'ready for payout.' : 'PDD/OTC complete.') + '</p>';
   if (!rows.length) return html + '<div class="empty">No disbursed/PDD cases yet.</div>';
   return html + rows.map(function (r) {
     var c = r.c, pdd = ensurePdd(c);
     return '<div class="list-item"><div class="row between"><div><b>' + esc(c.customerName) + '</b> ' +
-      '<span class="badge ' + (r.ready ? '' : 'amber') + '">' + (r.ready ? 'Payout ke liye taiyaar' : 'PDD/OTC baki') + '</span>' +
+      '<span class="badge ' + (r.ready ? '' : 'amber') + '">' + (r.ready ? (isAdmin() ? 'Payout ke liye taiyaar' : 'PDD/OTC Clear') : 'PDD/OTC baki') + '</span>' +
       (r.overdue ? ' <span class="badge red">' + r.overdue + ' overdue</span>' : '') +
       '<div class="muted small">' + esc(c.id) + ' • ' + esc(c.product || '') + ' • ' + esc(c.bank || '') +
       ' • OTC: ' + esc(pdd.otcStatus || 'Pending') + '</div>' +
@@ -3107,7 +3139,7 @@ function caseDpdHtml(c) {
     fld('dp-bounce', 'Bounce date', d.bounceDate || '', 'date') +
     fld('dp-promise', 'Promise date (when will they pay)', d.promiseDate || '', 'date') +
     fld('dp-next', 'Agla follow-up', d.nextFollowUp || '', 'date') +
-    fld('dp-impact', 'Payout impact (hold/clawback note)', d.payoutImpact || '') +
+    (isAdmin() ? fld('dp-impact', 'Payout impact (hold/clawback note)', d.payoutImpact || '') : '') +
     txt('dp-bankquery', 'Bank query', d.bankQuery || '', true) +
     txt('dp-bankreply', 'Bank query reply', d.bankReply || '', true) + '</div>' +
     '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDpd(\'' + escJs(c.id) + '\')">Save</button></div>' +
@@ -3128,7 +3160,7 @@ async function saveDpd(id) {
   var old = c.dpd || { followUps: [] };
   c.dpd = { days: num('dp-days'), status: val('dp-status'), emiDate: val('dp-emidate'),
     emiAmount: num('dp-emiamt'), bounceDate: val('dp-bounce'), promiseDate: val('dp-promise'),
-    nextFollowUp: val('dp-next'), payoutImpact: val('dp-impact'),
+    nextFollowUp: val('dp-next'), payoutImpact: isAdmin() ? val('dp-impact') : (old.payoutImpact || ''),
     bankQuery: val('dp-bankquery'), bankReply: val('dp-bankreply'),
     followUps: old.followUps || [] };
   if (c.dpd.days > 0 && c.dpd.status === 'Regular') c.dpd.status = 'DPD';
@@ -3331,6 +3363,7 @@ function payoutCalcText() {
   return calc;
 }
 async function savePayout(id) {
+  if (!isAdmin()) { toast('Payout is visible to the MD only.'); return; }
   var c = findCase(id); if (!c) return;
   var calc = payoutCalc(num('po-disb'), num('po-pct'), num('po-tds'));
   c.payout = { pct: num('po-pct'), tdsPct: num('po-tds'), gross: calc.gross, tds: calc.tds, net: calc.net,
@@ -3609,9 +3642,15 @@ function printInvoice(idx) {
 }
 function caseTimelineHtml(c) {
   var hist = Array.isArray(c.history) ? c.history : [];
+  if (!isAdmin()) {
+    hist = hist.filter(function (h) {
+      return String(h.stage || '') !== 'Payout' &&
+        String(h.note || '').toLowerCase().indexOf('payout') === -1;
+    });
+  }
   if (!hist.length) return '<div class="empty">Timeline is empty.</div>';
   return '<div class="timeline">' + hist.map(function (h) {
-    return '<div><b>' + esc(h.stage || '') + '</b> <span class="muted small">' + esc(h.at || '') +
+    return '<div><b>' + esc(displayStage(h.stage || '')) + '</b> <span class="muted small">' + esc(h.at || '') +
       (h.by ? ' • ' + esc(h.by) : '') + '</span>' +
       (h.note ? '<div class="small">' + esc(h.note) + '</div>' : '') + '</div>';
   }).join('') + '</div>';
@@ -4009,6 +4048,8 @@ function exportReport(kind) {
       rows.push([l.id, l.name, l.phone, l.product, leadDept(l), l.status,
                  staffName(l.assignedStaffId), l.followUpDate, l.date, l.source || '']);
     });
+  } else if (kind === 'payout' && !isAdmin()) {
+    toast('Payout report is visible to the MD only.'); return;
   } else if (kind === 'payout' && isAdmin()) {
     rows.push(['Case ID', 'Customer', 'Bank', 'Disbursed', 'Payout %', 'Gross', 'TDS', 'Net', 'Sthiti', 'Invoice', 'Follow-up']);
     visibleCases().filter(function (c) { return disbAmount(c) > 0 || c.payout; }).forEach(function (c) {
@@ -4020,7 +4061,7 @@ function exportReport(kind) {
     rows.push(['Case ID', 'Customer', 'Mobile', 'Product', 'Bank', 'LAN', 'Amount', 'Sanction', 'Disbursed', 'Stage', 'Department', 'Staff', 'DSA', 'Taarikh']);
     visibleCases().forEach(function (c) {
       rows.push([c.id, c.customerName, c.phone, c.product, c.bank, c.lan, c.amount,
-                 sanctionAmount(c), disbAmount(c), canonicalStage(c.stage), caseDept(c),
+                 sanctionAmount(c), disbAmount(c), displayStage(c.stage), caseDept(c),
                  staffName(c.assignedStaffId) || c.staffName || '', c.partnerCode || '', caseDate(c)]);
     });
   }
