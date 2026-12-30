@@ -257,7 +257,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-29-auto-dialer'
+  APP_VERSION: '2026-12-30-dialer-report-advanced-v4'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1390,7 +1390,9 @@ function dialerState() {
   if (!state.dialer) {
     state.dialer = { data: null, category: 'All', telecallerId: '',
       paused: false, callStartedAt: 0, loading: false, showCallback: false,
-      loadError: '' };
+      loadError: '', reportPreset: 'today', reportFrom: '', reportTo: '',
+      reportData: null, reportLoading: false, historyMobile: '',
+      historyData: null, historyLoading: false, historyError: '' };
   }
   return state.dialer;
 }
@@ -1602,19 +1604,7 @@ function dialerHtml() {
       }).join('') + '</div>';
   }
   if (data.isAdmin && data.report) {
-    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Telecaller Report — Today</h3>' +
-      '<div class="table-wrap"><table><thead><tr><th>Telecaller</th><th>Calls</th>' +
-      '<th>Talked</th><th>Interested</th><th>Not Interested</th><th>Callback</th>' +
-      '<th>No Answer / Switch Off / Busy</th><th>Retry Pending</th><th>Leads Created</th>' +
-      '<th>Talk Time (approx)</th><th>Target</th></tr></thead><tbody>' +
-      data.report.map(function (r) {
-        return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + r.calls + '</td><td>' +
-          r.talked + '</td><td>' + r.interested + '</td><td>' + r.notInterested +
-          '</td><td>' + r.callback + '</td><td>' + r.noAnswer + '</td><td>' +
-          r.retryPending + '</td><td>' + r.leadsCreated + '</td><td>' +
-          esc(dialerFmtTalk(r.talkSeconds)) + '</td><td>' + r.calls + '/' +
-          r.target + '</td></tr>';
-      }).join('') + '</tbody></table></div></div>';
+    html += dialerReportHtml(data);
     html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">MD Settings</h3>' +
       '<div class="form-grid">' +
       fld('dialer-set-target', 'Daily call target (each telecaller)', settings.target, 'number') +
@@ -1631,6 +1621,362 @@ function dialerHtml() {
       'The browser cannot read the real call duration or record the call.</p></div>';
   }
   return html;
+}
+function dialerDateShift(iso, days) {
+  var d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+    '-' + String(d.getDate()).padStart(2, '0');
+}
+function dialerReportRange() {
+  var d = dialerState(), today = todayIso();
+  if (d.reportPreset === 'all') {
+    return { preset: 'all', all: true, from: '', to: today,
+      label: 'All Report (All Time)' };
+  }
+  if (d.reportPreset === 'week') {
+    var now = new Date(today + 'T00:00:00');
+    var daysSinceMonday = (now.getDay() + 6) % 7;
+    return { preset: 'week', from: dialerDateShift(today, -daysSinceMonday),
+      to: today, label: 'This Week' };
+  }
+  if (d.reportPreset === 'month') {
+    return { preset: 'month', from: today.slice(0, 7) + '-01', to: today,
+      label: 'This Month' };
+  }
+  if (d.reportPreset === 'year') {
+    return { preset: 'year', from: today.slice(0, 4) + '-01-01', to: today,
+      label: 'This Year' };
+  }
+  if (d.reportPreset === 'custom' && d.reportFrom && d.reportTo) {
+    return { preset: 'custom', from: d.reportFrom, to: d.reportTo,
+      label: d.reportFrom + ' to ' + d.reportTo };
+  }
+  return { preset: 'today', from: today, to: today, label: 'Today — ' + today };
+}
+
+function dialerFmtClock(ms, range) {
+  ms = Number(ms) || 0;
+  if (!ms) return '—';
+  var opts = { hour: '2-digit', minute: '2-digit' };
+  if (!range || range.preset !== 'today') {
+    opts.day = '2-digit'; opts.month = 'short';
+  }
+  return new Date(ms).toLocaleString('en-IN', opts);
+}
+function dialerFmtDuration(sec) {
+  sec = Math.max(0, Math.round(Number(sec) || 0));
+  if (!sec) return '—';
+  var hrs = Math.floor(sec / 3600), min = Math.round((sec % 3600) / 60);
+  if (min === 60) { hrs++; min = 0; }
+  if (hrs && min) return hrs + ' hr ' + min + ' min';
+  if (hrs) return hrs + ' hr';
+  return Math.max(1, min) + ' min';
+}
+function dialerTargetBadge(r) {
+  return r.calls >= r.target
+    ? '<span class="badge">Target Met</span>'
+    : '<span class="badge red">Target Pending</span>';
+}
+function dialerDailySummaryText(rows, totals, range) {
+  var title = range.preset === 'today'
+    ? 'Wasurekha Telecaller Daily Summary — ' +
+      new Date().toLocaleDateString('en-IN',
+        { day: '2-digit', month: 'short', year: 'numeric' })
+    : 'Wasurekha Telecaller Summary — ' + range.label;
+  var lines = [title,
+    'Total: ' + totals.calls + ' calls | ' + totals.interested +
+    ' Interested | ' + totals.notInterested + ' Not Interested | ' +
+    totals.callback + ' Callback | ' + totals.leads + ' leads created'];
+  rows.forEach(function (r) {
+    lines.push(r.name + ': ' + r.calls + '/' + r.target + ' calls, ' +
+      r.interested + ' Interested, ' + r.leadsCreated + ' leads, ' +
+      'Longest Gap ' + dialerFmtDuration(r.longestGapSeconds) +
+      ', Check ' + (r.checkCount || 0) +
+      (r.calls >= r.target ? ', Target Met' : ', Target Pending'));
+  });
+  return lines.join('\n');
+}
+async function dialerCopySummary() {
+  var el = $('dialer-daily-summary');
+  if (!el) return;
+  try {
+    await navigator.clipboard.writeText(el.textContent);
+    toast('Daily Summary copied. Paste it in WhatsApp.');
+  } catch (e) {
+    var ta = document.createElement('textarea');
+    ta.value = el.textContent;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); toast('Daily Summary copied. Paste it in WhatsApp.'); }
+    catch (e2) { toast('Copy failed — please select the summary text manually.'); }
+    ta.remove();
+  }
+}
+function dialerAdvancedHtml(rows, totals, range) {
+  var summary = dialerDailySummaryText(rows, totals, range);
+  var html = '<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">' +
+    '<h3 style="margin-top:0">Daily Summary</h3>' +
+    '<div id="dialer-daily-summary" class="note-box" ' +
+    'style="white-space:pre-wrap;font-size:13.5px">' + esc(summary) + '</div>' +
+    '<div class="row" style="margin-top:8px">' +
+    '<button class="btn small" onclick="dialerCopySummary()">Copy Summary for WhatsApp</button></div>' +
+    '<p class="muted small">Sample only — this summary is not sent automatically.</p>' +
+    '<h3 style="margin-top:16px">Advanced Telecaller Report</h3>' +
+    '<p class="muted small">Check means Interested/Callback was saved with ' +
+    'talk time under 10 seconds. Longest Gap over 30 minutes is marked red. ' +
+    'Talk time is approximate.</p>';
+  html += rows.map(function (r) {
+    var gap = Number(r.longestGapSeconds) || 0;
+    return '<div class="dialer-line" style="border:1px solid var(--line);' +
+      'border-radius:12px;padding:11px 12px;margin:0 0 10px">' +
+      '<div class="row between" style="flex-wrap:wrap;gap:6px">' +
+      '<b>' + esc(r.name) + '</b><span>' + dialerTargetBadge(r) +
+      (r.checkCount ? ' <span class="badge red">Check ' + r.checkCount + '</span>' : '') +
+      '</span></div>' +
+      '<div class="small" style="margin-top:7px;line-height:1.65">' +
+      '<b>Login Time:</b> ' + esc(dialerFmtClock(r.loginAt, range)) +
+      ' &nbsp; <b>Logout Time:</b> ' +
+      esc(r.stillWorking ? 'Still Working' : dialerFmtClock(r.logoutAt, range)) +
+      ' &nbsp; <b>Working Hours:</b> ' + esc(dialerFmtDuration(r.workingSeconds)) +
+      (r.incompleteSessions ? ' <span class="badge amber">Logout Missing</span>' : '') +
+      '<br><b>First Call:</b> ' + esc(dialerFmtClock(r.firstCallAt, range)) +
+      ' &nbsp; <b>Last Call:</b> ' + esc(dialerFmtClock(r.lastCallAt, range)) +
+      ' &nbsp; <b>Longest Gap:</b> ' +
+      (gap > 1800
+        ? '<span class="badge red">' + esc(dialerFmtDuration(gap)) + '</span>'
+        : esc(dialerFmtDuration(gap))) +
+      '<br><b>Calls:</b> ' + r.calls + '/' + r.target +
+      ' &nbsp; <b>Interested:</b> ' + r.interested +
+      ' &nbsp; <b>Leads Created:</b> ' + r.leadsCreated +
+      ' &nbsp; <b>Check:</b> ' + (r.checkCount || 0) +
+      '</div></div>';
+  }).join('');
+  return html + '</div>';
+}
+function dialerReportHtml(data) {
+  var d = dialerState(), range = dialerReportRange();
+  var rows = (d.reportData && d.reportData.report) || data.report;
+  var fromVal = d.reportFrom || range.from || todayIso();
+  var toVal = d.reportTo || range.to || todayIso();
+  function presetBtn(key, label) {
+    return '<button class="btn small' + (d.reportPreset === key ? '' : ' secondary') +
+      '" onclick="dialerReportPreset(\'' + key + '\')">' + label + '</button>';
+  }
+  var totals = rows.reduce(function (t, r) {
+    t.calls += r.calls; t.interested += r.interested;
+    t.notInterested += r.notInterested; t.callback += r.callback;
+    t.leads += r.leadsCreated; return t;
+  }, { calls: 0, interested: 0, notInterested: 0, callback: 0, leads: 0 });
+  return '<div class="card" style="margin-top:12px">' +
+    '<h3 style="margin-top:0">Telecaller Report — ' + esc(range.label) + '</h3>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px">' +
+    presetBtn('today', 'Today') + presetBtn('week', 'This Week') +
+    presetBtn('month', 'This Month') + presetBtn('year', 'This Year') +
+    presetBtn('all', 'All Report') +
+    '</div>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;margin-top:10px;align-items:end">' +
+    '<label class="small">From<br><input type="date" id="dialer-report-from" value="' +
+    esc(fromVal) + '"></label>' +
+    '<label class="small">To<br><input type="date" id="dialer-report-to" value="' +
+    esc(toVal) + '"></label>' +
+    '<button class="btn small" onclick="dialerReportCustom()">Show Report</button>' +
+    '<button class="btn small secondary" onclick="dialerReportDownload()">' +
+    'Excel/CSV Download</button></div>' +
+    (d.reportLoading ? '<p class="muted">Loading report...</p>' : '') +
+    '<p class="muted small">Total: ' + totals.calls + ' calls • ' +
+    totals.interested + ' Interested • ' + totals.notInterested +
+    ' Not Interested • ' + totals.callback + ' Callback • ' +
+    totals.leads + ' leads created</p>' +
+    dialerAdvancedHtml(rows, totals, range) +
+    dialerCallHistoryHtml() +
+    '<div class="table-wrap"><table><thead><tr><th>Telecaller</th><th>Calls</th>' +
+    '<th>Talked</th><th>Interested</th><th>Not Interested</th><th>Callback</th>' +
+    '<th>No Answer / Switch Off / Busy</th><th>Retry Pending (Now)</th><th>Leads Created</th>' +
+    '<th>Talk Time (approx)</th><th>Target</th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr><td><b>' + esc(r.name) + '</b></td><td>' + r.calls + '</td><td>' +
+        r.talked + '</td><td>' + r.interested + '</td><td>' + r.notInterested +
+        '</td><td>' + r.callback + '</td><td>' + r.noAnswer + '</td><td>' +
+        r.retryPending + '</td><td>' + r.leadsCreated + '</td><td>' +
+        esc(dialerFmtTalk(r.talkSeconds)) + '</td><td>' + r.calls + '/' +
+        r.target + '<br>' + dialerTargetBadge(r) + '</td></tr>';
+    }).join('') + '</tbody></table></div></div>';
+}
+function dialerCallHistoryHtml() {
+  var d = dialerState(), out = d.historyData;
+  var html = '<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">' +
+    '<h3 style="margin-top:0">Search by Number</h3>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;align-items:end">' +
+    '<label class="small" style="flex:1;min-width:210px">Mobile Number<br>' +
+    '<input type="tel" inputmode="numeric" autocomplete="off" ' +
+    'id="dialer-history-mobile" placeholder="Enter 10-digit mobile number" value="' +
+    esc(d.historyMobile) + '" onkeydown="if(event.key===\'Enter\')dialerSearchHistory()"></label>' +
+    '<button class="btn small" onclick="dialerSearchHistory()">Search</button>' +
+    ((d.historyMobile || out)
+      ? '<button class="btn small secondary" onclick="dialerClearHistory()">Clear</button>' : '') +
+    '</div>';
+  if (d.historyLoading) {
+    html += '<p class="muted">Searching call history...</p>';
+  } else if (d.historyError) {
+    html += '<p class="muted">' + esc(d.historyError) + '</p>';
+  } else if (out) {
+    html += '<h3 style="margin-top:16px">Call History — ' + esc(out.mobile) + '</h3>';
+    if (out.customer) {
+      html += '<p class="small"><b>' + esc(out.customer.name || 'Customer') + '</b>' +
+        (out.customer.category ? ' • ' + esc(out.customer.category) : '') +
+        (out.customer.city ? ' • ' + esc(out.customer.city) : '') +
+        (out.customer.statusLabel ? ' • Status: ' + esc(out.customer.statusLabel) : '') +
+        '</p>';
+    }
+    html += '<p class="muted small">Total calls: ' + esc(out.totalCalls || 0) + '</p>';
+    if (!out.history || !out.history.length) {
+      html += '<p class="muted">No call history found for this number.</p>';
+    } else {
+      html += out.history.map(function (r) {
+        var when = new Date(r.at).toLocaleString('en-IN',
+          { day: '2-digit', month: 'short', year: 'numeric',
+            hour: '2-digit', minute: '2-digit' });
+        return '<div class="dialer-line"><div class="row between">' +
+          '<b>' + esc(r.result) + '</b><span class="muted small">' + esc(when) + '</span></div>' +
+          '<div class="small">Telecaller: <b>' + esc(r.staffName || '-') + '</b>' +
+          (r.tryNo ? ' • Try ' + esc(r.tryNo) : '') +
+          (r.talkSeconds ? ' • Talk time (approx): ' + esc(dialerFmtTalk(r.talkSeconds)) : '') +
+          (r.leadCreated ? ' • Lead created' : '') + '</div>' +
+          (r.note ? '<div class="small muted">Note: ' + esc(r.note) + '</div>' : '') +
+          '</div>';
+      }).join('');
+      if (out.truncated) {
+        html += '<p class="muted small">Showing latest 100 calls.</p>';
+      }
+    }
+  }
+  return html + '</div>';
+}
+async function dialerSearchHistory() {
+  var d = dialerState();
+  var mobile = String(val('dialer-history-mobile') || '').replace(/\D/g, '');
+  if (mobile.length > 10) mobile = mobile.slice(-10);
+  d.historyMobile = mobile;
+  d.historyData = null;
+  d.historyError = '';
+  if (!/^[6-9][0-9]{9}$/.test(mobile)) {
+    d.historyError = 'Please enter a correct 10-digit mobile number.';
+    renderSection();
+    return;
+  }
+  d.historyLoading = true;
+  renderSection();
+  try {
+    var out = await postJson({ type: 'dialerCallHistory',
+      sessionToken: state.sessionToken, mobile: mobile });
+    if (out && out.ok) d.historyData = out;
+    else d.historyError = 'Call history could not load. Please try again.';
+  } catch (e) {
+    d.historyError = 'Network problem — call history could not load.';
+  }
+  d.historyLoading = false;
+  if (state.section === 'dialer') renderSection();
+}
+function dialerClearHistory() {
+  var d = dialerState();
+  d.historyMobile = '';
+  d.historyData = null;
+  d.historyError = '';
+  d.historyLoading = false;
+  renderSection();
+}
+async function dialerReportLoad() {
+  var d = dialerState(), range = dialerReportRange();
+  if (d.reportPreset === 'today' && !range.all) {
+    d.reportData = null; renderSection(); return;
+  }
+  d.reportLoading = true; renderSection();
+  try {
+    var out = await postJson({ type: 'dialerReport',
+      sessionToken: state.sessionToken, preset: range.preset,
+      all: !!range.all, from: range.from, to: range.to });
+    if (out && out.ok) d.reportData = out;
+    else toast('Report could not load. Please try again.');
+  } catch (e) { toast('Network problem — report could not load.'); }
+  d.reportLoading = false;
+  if (state.section === 'dialer') renderSection();
+}
+function dialerReportPreset(key) {
+  var d = dialerState();
+  d.reportPreset = key;
+  if (key !== 'custom') { d.reportFrom = ''; d.reportTo = ''; }
+  dialerReportLoad();
+}
+function dialerReportCustom() {
+  var d = dialerState();
+  d.reportFrom = val('dialer-report-from');
+  d.reportTo = val('dialer-report-to');
+  if (!d.reportFrom || !d.reportTo) { toast('Please choose From and To dates.'); return; }
+  if (d.reportFrom > d.reportTo) {
+    var t = d.reportFrom; d.reportFrom = d.reportTo; d.reportTo = t;
+  }
+  d.reportPreset = 'custom';
+  dialerReportLoad();
+}
+async function dialerReportDownload() {
+  var range = dialerReportRange();
+  toast('Preparing report download...');
+  try {
+    var out = await postJson({ type: 'dialerReport',
+      sessionToken: state.sessionToken, preset: range.preset,
+      all: !!range.all, from: range.from, to: range.to, detail: true });
+    if (!out || !out.ok) { toast('Report download failed. Please try again.'); return; }
+    var rows = [];
+    rows.push(['Telecaller Report', range.label]);
+    rows.push(['From', out.from, 'To', out.to, 'Days', out.days]);
+    rows.push([]);
+    var totals = (out.report || []).reduce(function (t, r) {
+      t.calls += r.calls; t.interested += r.interested;
+      t.notInterested += r.notInterested; t.callback += r.callback;
+      t.leads += r.leadsCreated; return t;
+    }, { calls: 0, interested: 0, notInterested: 0, callback: 0, leads: 0 });
+    rows.push(['Daily Summary']);
+    dialerDailySummaryText(out.report || [], totals, range)
+      .split('\n').forEach(function (line) { rows.push([line]); });
+    rows.push([]);
+    rows.push(['Telecaller', 'Calls', 'Talked', 'Interested', 'Not Interested',
+      'Callback', 'No Answer/Switch Off/Busy', 'Retry Pending (Now)',
+      'Leads Created', 'Talk Time (sec)', 'Target', 'Target Status',
+      'Login Time', 'Logout Time', 'Working Hours (sec)',
+      'First Call', 'Last Call', 'Longest Gap (sec)', 'Check']);
+    (out.report || []).forEach(function (r) {
+      rows.push([r.name, r.calls, r.talked, r.interested, r.notInterested,
+        r.callback, r.noAnswer, r.retryPending, r.leadsCreated,
+        r.talkSeconds, r.target,
+        r.calls >= r.target ? 'Target Met' : 'Target Pending',
+        r.loginAt ? new Date(r.loginAt).toLocaleString('en-IN') : '',
+        r.stillWorking ? 'Still Working'
+          : (r.logoutAt ? new Date(r.logoutAt).toLocaleString('en-IN') : ''),
+        r.workingSeconds || 0,
+        r.firstCallAt ? new Date(r.firstCallAt).toLocaleString('en-IN') : '',
+        r.lastCallAt ? new Date(r.lastCallAt).toLocaleString('en-IN') : '',
+        r.longestGapSeconds || 0, r.checkCount || 0]);
+    });
+    rows.push([]);
+    rows.push(['Call Detail — number and result']);
+    rows.push(['Date', 'Time', 'Telecaller', 'Customer', 'Mobile', 'Category',
+      'City', 'Result', 'Lead Created', 'Note', 'Talk (sec)', 'Try No']);
+    (out.detail || []).forEach(function (r) {
+      rows.push([r.atDate,
+        new Date(r.at).toLocaleTimeString('en-IN',
+          { hour: '2-digit', minute: '2-digit' }),
+        r.staffName, r.name, r.mobile, r.category, r.city, r.result,
+        r.leadCreated ? 'Yes' : '', r.note, r.talkSeconds, r.tryNo]);
+    });
+    if (out.detailTruncated) {
+      rows.push(['Note: detail is limited to 10,000 calls. Choose a smaller date range and download again.']);
+    }
+    var fname = 'telecaller-report-' +
+      (range.all ? 'all-report' : out.from + '-to-' + out.to) + '.csv';
+    downloadCsv(fname, rows);
+    toast('Report downloaded: ' + fname);
+  } catch (e) { toast('Network problem — report download failed.'); }
 }
 function dialerChangeQueue() {
   var d = dialerState();
