@@ -257,7 +257,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-dialer-report-advanced-v4'
+  APP_VERSION: '2026-12-30-case-id-fix-v5'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -725,6 +725,7 @@ function processSaveQueue() {
           lastSavedAt = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           lastOut = out;
           if (job._resolve) job._resolve(out);
+          if (out.idMap && out.idMap.length) applyCaseIdMap(out.idMap);
           if (out.conflicts && out.conflicts.length) handleConflicts(out.conflicts);
         } else {
           lastOut = out || { ok: false };
@@ -749,6 +750,26 @@ window.addEventListener('beforeunload', function (e) {
     e.returnValue = 'Some changes are still saving. Closing the page may lose them.';
   }
 });
+/* Server naya case number de (takraav par) to screen par bhi
+   wahi number kar do — case, uski lead aur queue mein pade
+   badlav, teeno jagah. */
+function applyCaseIdMap(idMap) {
+  if (!Array.isArray(idMap) || !idMap.length) return;
+  idMap.forEach(function (mp) {
+    state.db.cases.forEach(function (c) {
+      if (String(c.id) === String(mp.from) && (Number(c.version) || 0) <= 1 &&
+          String(c.createdById || '') === String(state.user && state.user.id)) c.id = mp.to;
+    });
+    state.db.leads.forEach(function (l) {
+      if (String(l.caseId || '') === String(mp.from)) l.caseId = mp.to;
+    });
+    saveQueue.forEach(function (job) {
+      ((job.changed && job.changed.leads) || []).forEach(function (l) {
+        if (String(l.caseId || '') === String(mp.from)) l.caseId = mp.to;
+      });
+    });
+  });
+}
 function handleConflicts(conflicts) {
   conflicts.forEach(function (cf) {
     var coll = cf.collection === 'cases' ? state.db.cases
