@@ -273,7 +273,7 @@ var LEAD_STATUSES = ['New', 'Contacted', 'Interested', 'Documents', 'Case Bana',
 var DOC_STATUSES = ['Pending', 'Mila', 'Verified', 'Reject'];
 var PDD_STATUSES = ['Pending', 'Mila', 'Bank Ko Bheja', 'Cleared'];
 var OTC_STATUSES = ['Pending', 'Clear'];
-var BANKS = ['SBI', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Bank of Baroda', 'Punjab National Bank', 'Canara Bank', 'Union Bank', 'AU Small Finance Bank', 'YES Bank', 'Kotak Mahindra Bank', 'IDFC FIRST Bank', 'Bajaj Finserv', 'Tata Capital', 'Piramal Finance', 'Hero Housing Finance', 'PNB Housing', 'LIC Housing Finance', 'Cholamandalam', 'Shriram Finance', 'Mahindra Finance', 'Other'];
+var BANKS = ['Aadhar Housing Finance', 'Aavas Financiers', 'Abhyudaya Co-operative Bank', 'Aditya Birla Capital', 'Aditya Birla Housing Finance', 'AU Small Finance Bank', 'Axis Bank', 'Aye Finance', 'Bajaj Finserv', 'Bajaj Housing Finance', 'Bandhan Bank', 'Bank of Baroda', 'Bank of India', 'Bank of Maharashtra', 'Canara Bank', 'Capital Small Finance Bank', 'Capri Global', 'Central Bank of India', 'Cholamandalam', 'City Union Bank', 'Clix Capital', 'Cosmos Co-operative Bank', 'Credila', 'CSB Bank', 'DCB Bank', 'Dhanlaxmi Bank', 'DMI Finance', 'Edelweiss', 'Equitas Small Finance Bank', 'ESAF Small Finance Bank', 'Fedbank Financial Services', 'Federal Bank', 'Fincare Small Finance Bank', 'Finova Capital', 'Five Star Business Finance', 'FlexiLoans', 'Godrej Capital', 'Grihum Housing Finance', 'HDB Financial Services', 'HDFC Bank', 'Hero FinCorp', 'Hero Housing Finance', 'Hinduja Housing Finance', 'Hinduja Leyland Finance', 'Home Credit', 'HSBC Bank', 'ICICI Bank', 'ICICI Home Finance', 'IDBI Bank', 'IDFC FIRST Bank', 'IIFL Finance', 'IIFL Home Loans', 'InCred', 'Indian Bank', 'Indian Overseas Bank', 'IndusInd Bank', 'Jammu & Kashmir Bank', 'Jana Small Finance Bank', 'Janata Sahakari Bank', 'Karnataka Bank', 'Karur Vysya Bank', 'Kinara Capital', 'Kogta Financial', 'Kotak Mahindra Bank', 'Kuwy', 'L&T Finance', 'Lendingkart', 'LIC Housing Finance', 'Maharashtra State Co-operative Bank', 'Mahindra Finance', 'Manappuram Finance', 'MAS Financial Services', 'Motilal Oswal Home Finance', 'Muthoot Finance', 'Nainital Bank', 'Namdev Finvest', 'NeoGrowth', 'NKGSB Co-operative Bank', 'North East Small Finance Bank', 'Piramal Finance', 'PNB Housing', 'Poonawalla Fincorp', 'Protium', 'Punjab & Sind Bank', 'Punjab National Bank', 'RBL Bank', 'Repco Home Finance', 'Rupyy', 'Sammaan Capital', 'Saraswat Co-operative Bank', 'Satin Creditcare', 'SBI', 'Shivalik Small Finance Bank', 'Shriram Finance', 'Shriram Housing Finance', 'SMFG India Credit', 'South Indian Bank', 'Standard Chartered Bank', 'Suryoday Small Finance Bank', 'SVC Co-operative Bank', 'Tamilnad Mercantile Bank', 'Tata Capital', 'Tata Capital Housing Finance', 'Tata Motors Finance', 'TVS Credit', 'UCO Bank', 'UGRO Capital', 'Ujjivan Small Finance Bank', 'Union Bank', 'Unity Small Finance Bank', 'Utkarsh Small Finance Bank', 'Veritas Finance', 'Vistaar Financial Services', 'WeRize', 'YES Bank', 'Other'];
 
 /* ---------------- Shuddh hisaab / niyam (test ho sakte hain) ---------------- */
 function normalizeDept(d) {
@@ -1315,6 +1315,7 @@ function fld(id, label, value, type, full) {
     '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(value == null ? '' : value) + '"></div>';
 }
 function sel(id, label, options, value, full) {
+  if (value != null && String(value) !== '' && !options.some(function (o) { return String(Array.isArray(o) ? o[0] : o) === String(value); })) options = options.concat([String(value)]);
   return '<div class="' + (full ? 'full' : '') + '"><label for="' + id + '">' + esc(label) + '</label><select id="' + id + '">' +
     options.map(function (o) {
       var v = Array.isArray(o) ? o[0] : o, t = Array.isArray(o) ? o[1] : o;
@@ -2774,7 +2775,7 @@ function openBankForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
   var b = (idx != null && c.bankLogins[idx]) ? c.bankLogins[idx] : {};
   openModal(modalHead('Bank Login — ' + c.id) + '<div class="form-grid">' +
-    sel('bk-bank', 'Bank', BANKS, b.bank || c.bank || BANKS[0]) +
+    sel('bk-bank', 'Bank', [''].concat(BANKS), b.bank || c.bank || '') +
     fld('bk-date', 'Login date', b.loginDate || todayIso(), 'date') +
     fld('bk-lan', 'LAN / Application No.', b.lan || c.lan || '') +
     fld('bk-rm', 'Bank RM name', b.rmName || '') +
@@ -2894,7 +2895,7 @@ function openDoForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
   var x = (idx != null && c.doUploads[idx]) ? c.doUploads[idx] : {};
   openModal(modalHead('Upload DO — ' + c.id) + '<div class="form-grid">' +
-    sel('do-bank', 'Bank', BANKS, x.bank || c.bank || BANKS[0]) +
+    sel('do-bank', 'Bank', [''].concat(BANKS), x.bank || c.bank || '') +
     fld('do-amount', 'DO amount (Rs.)', x.amount || '', 'number') +
     fld('do-date', 'DO date', x.date || todayIso(), 'date') +
     sel('do-status', 'DO sthiti', ['Pending', 'Approved', 'Reject'], x.status || 'Pending') +
