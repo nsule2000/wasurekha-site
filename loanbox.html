@@ -257,7 +257,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-talktime-fix-v7'
+  APP_VERSION: '2026-12-30-leads-latest-v8'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -621,9 +621,23 @@ function visibleCases() {
     return false;
   });
 }
+/* Lead kab bani — nayi lead sabse upar dikhe (2026-12-30).
+   Nayi lead mein createdAt (poora samay) padta hai; purani mein
+   ID ke andar ka samay ya sirf date milti hai. Ek hi din ki
+   purani lead mein samay na ho to server wala order (nayi pehle
+   jodi gayi thi) hi rakho — isliye index tie-break hai. */
+function leadCreatedTime(l) {
+  var t = Date.parse(l.createdAt || '');
+  if (t) return t;
+  var m = String(l.id || '').match(/^LEAD-(\d{10,})$/);
+  if (m) return Number(m[1]);
+  t = Date.parse(l.date || '');
+  return t || 0;
+}
 function visibleLeads() {
   var u = state.user; if (!u) return [];
-  return state.db.leads.filter(function (l) {
+  return state.db.leads.map(function (l, i) { return { l: l, i: i }; })
+    .filter(function (x) { var l = x.l;
     if (l.deleted) return false;
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
@@ -635,7 +649,11 @@ function visibleLeads() {
              String(l.createdById || '') === String(u.id);
     }
     return false;
-  });
+    })
+    .sort(function (a, b) {
+      return (leadCreatedTime(b.l) - leadCreatedTime(a.l)) || (a.i - b.i);
+    })
+    .map(function (x) { return x.l; });
 }
 function myDaliLeads() {
   var u = state.user; if (!u) return [];
@@ -912,7 +930,8 @@ async function mergeWebsiteLeads() {
     leads.forEach(function (l) {
       if (!l.id || byId[l.id] || deletedIds[l.id]) return;
       var rec = { id: l.id, name: l.name, phone: l.phone, product: l.product, dept: l.dept,
-                  city: l.city, note: l.note, date: l.date, status: 'New',
+                  city: l.city, note: l.note, date: l.date,
+                  createdAt: l.createdAt || l.date || '', status: 'New',
                   assignedStaffId: '', followUpDate: '', source: 'Website', version: 0 };
       /* Sirf wahi website lead rakho jo is user ko dikhni chahiye */
       var u = state.user;
@@ -2463,7 +2482,8 @@ async function saveLeadForm(id) {
   }
   var l = id ? findLead(id) : null;
   if (!l) {
-    l = { id: 'LEAD-' + Date.now(), date: todayIso(), status: 'New', assignedStaffId: '',
+    l = { id: 'LEAD-' + Date.now(), date: todayIso(), createdAt: new Date().toISOString(),
+          status: 'New', assignedStaffId: '',
           source: isPartner() ? 'DSA: ' + state.user.name + ' (' + state.user.id + ')' : 'LoanBox', version: 0,
           partnerCode: isPartner() ? state.user.id : '', partnerName: isPartner() ? state.user.name : '',
           createdById: state.user.id, createdByName: state.user.name };
