@@ -362,7 +362,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-dsa-contest-v13'
+  APP_VERSION: '2026-12-31-dsa-slab-v14'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2998,15 +2998,15 @@ function contestBannerHtml() {
       return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
         'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
         '<div style="font-size:20px;font-weight:800">Coming Soon — DSA Contest</div>' +
-        '<div style="margin-top:4px">Kal 1 January se 31 March tak: 10 se upar disbursed file par ' +
-        'har file Rs. 500 extra, 20 se upar har file Rs. 1,000 extra — incentive ke alawa!</div>' +
+        '<div style="margin-top:4px">Kal 1 January se 31 March tak: 11vi se 20vi disbursed file par ' +
+        'har file Rs. 500 extra, 21vi file se aage har file Rs. 1,000 extra — incentive ke alawa!</div>' +
         '<div style="margin-top:8px;font-weight:700">Apna slab dekhen &#8594;</div></div>';
     }
     if (today <= '2027-03-31') {
       return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
         'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
         '<div style="font-size:18px;font-weight:800">DSA Contest — Live</div>' +
-        '<div style="margin-top:4px">10 se upar file: Rs. 500/file extra • 20 se upar: Rs. 1,000/file extra. ' +
+        '<div style="margin-top:4px">11vi-20vi file: Rs. 500/file extra • 21vi file se aage: Rs. 1,000/file extra. ' +
         'Apni files aur extra rakam dekhen.</div></div>';
     }
     return '';
@@ -3076,10 +3076,11 @@ function dsaContestRulesHtml() {
   return '<div class="card"><h3 style="margin-top:0">DSA Contest ke niyam</h3>' +
     '<p><b>Samay:</b> 1 January se 31 March 2027 (poora quarter).</p>' +
     '<p><b>File matlab disbursed case</b> — jis file ka disbursement is quarter mein hua.</p>' +
-    '<p><b>Slab:</b> Quarter mein <b>10 se upar</b> file (11 ya zyada) ho to ' +
-    '<b>har file par Rs. 500 extra</b>, aur <b>20 se upar</b> file (21 ya zyada) ho to ' +
-    '<b>har file par Rs. 1,000 extra</b> — ye rakam aapke aam incentive ke <b>alawa</b> milegi.</p>' +
-    '<p class="muted">Example: 11 file = Rs. 5,500 extra • 21 file = Rs. 21,000 extra. ' +
+    '<p><b>Slab:</b> <b>11vi se 20vi file</b> tak har file par <b>Rs. 500 extra</b>, aur ' +
+    '<b>21vi file se aage</b> har file par <b>Rs. 1,000 extra</b> — ye rakam aapke aam incentive ke ' +
+    '<b>alawa</b> milegi. Pehli 10 file par extra nahi milega.</p>' +
+    '<p class="muted">Example: 11 file = Rs. 500 extra • 20 file = Rs. 5,000 extra • ' +
+    '21 file = Rs. 6,000 extra. ' +
     'Files din mein ek baar gin kar update hoti hain. Final rakam MD ke payout hisaab se pakki hogi.</p></div>';
 }
 function dsaSlabCardsHtml(mine) {
@@ -3093,8 +3094,8 @@ function dsaSlabCardsHtml(mine) {
         (atFiles - files) + ' file aur chahiye (' + atFiles + ' file par chalu)') + '</div></div>';
   }
   return '<div class="row" style="gap:10px;flex-wrap:wrap">' +
-    slabCard('10 se upar file (11+)', '500', 11, files > 10 && files <= 20) +
-    slabCard('20 se upar file (21+)', '1,000', 21, files > 20) + '</div>';
+    slabCard('11vi se 20vi file', '500', 11, files >= 11) +
+    slabCard('21vi file se aage', '1,000', 21, files >= 21) + '</div>';
 }
 function renderDsaContest(d) {
   var mine = (d.dsa && d.dsa.mine) || { files: 0, rate: 0, extra: 0, nextSlab: null };
@@ -3105,8 +3106,8 @@ function renderDsaContest(d) {
       '<div style="font-size:28px;font-weight:800">Coming Soon — DSA Contest</div>' +
       '<div style="margin-top:8px;font-size:16px">Kal se contest aa raha hai — ' +
       '1 January 2027 se 31 March 2027</div>' +
-      '<div style="margin-top:6px">10 se upar file: Rs. 500/file extra • ' +
-      '20 se upar file: Rs. 1,000/file extra</div></div>';
+      '<div style="margin-top:6px">11vi-20vi file: Rs. 500/file extra • ' +
+      '21vi file se aage: Rs. 1,000/file extra</div></div>';
     html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Aapka slab</h3>' +
       dsaSlabCardsHtml(mine) + '</div>';
     return html + dsaContestRulesHtml();
@@ -3119,14 +3120,17 @@ function renderDsaContest(d) {
     '<div><div style="font-size:34px;font-weight:800;color:#159a12">Rs. ' +
     esc(Number(mine.extra || 0).toLocaleString('en-IN')) + '</div>' +
     '<div class="muted small">Extra bana (incentive ke alawa)' +
-    (mine.rate ? ' • Rs. ' + esc(mine.rate) + '/file' : '') + '</div></div></div>' +
+    ((mine.files500 || mine.files1000)
+      ? ' • ' + esc(mine.files500 || 0) + ' file x Rs. 500' +
+        (mine.files1000 ? ' + ' + esc(mine.files1000) + ' file x Rs. 1,000' : '')
+      : '') + '</div></div></div>' +
     '<div style="height:10px;background:#f0e2dc;border-radius:6px;margin-top:12px;overflow:hidden">' +
     '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#159a12,#f07d00)"></div></div>' +
     '<div class="muted small" style="margin-top:6px">' +
     (mine.nextSlab
       ? 'Agla slab <b>' + esc(mine.nextSlab.needFiles) + ' file</b> door hai — ' +
-        esc(mine.nextSlab.atFiles) + ' file par har file Rs. ' + esc(mine.nextSlab.rate) + ' extra.'
-      : 'Sabse upar wala slab chalu hai — har file par Rs. 1,000 extra!') +
+        esc(mine.nextSlab.atFiles) + 'vi file se har file Rs. ' + esc(mine.nextSlab.rate) + ' extra.'
+      : 'Sabse upar wala slab chalu hai — 21vi file se aage har file par Rs. 1,000 extra!') +
     '</div></div>';
   html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Slab</h3>' +
     dsaSlabCardsHtml(mine) + '</div>';
@@ -3138,7 +3142,7 @@ function renderDsaContest(d) {
         '<div class="muted small">' + esc(f.id) + (f.bank ? ' • ' + esc(f.bank) : '') +
         ' • Disbursed ' + esc(f.date) + '</div></div>';
     }).join('') : '<div class="empty">Abhi is quarter mein koi disbursed file nahi hai. ' +
-      '11 file par Rs. 500/file extra shuru hoga!</div>') + '</div>';
+      '11vi file se Rs. 500/file extra shuru hoga!</div>') + '</div>';
   return html + dsaContestRulesHtml();
 }
 function dsaAdminHtml(d) {
@@ -3147,14 +3151,17 @@ function dsaAdminHtml(d) {
     return '<div class="list-item"><div class="row between"><div><b>#' + (i + 1) + ' ' +
       esc(m.name) + '</b> <span class="badge">' + esc(m.code) + '</span>' +
       '<div class="muted small">' + esc(m.files) + ' disbursed file' +
-      (m.rate ? ' • Rs. ' + esc(m.rate) + '/file' : '') +
+      ((m.files500 || m.files1000)
+        ? ' • ' + esc(m.files500 || 0) + ' x Rs. 500' +
+          (m.files1000 ? ' + ' + esc(m.files1000) + ' x Rs. 1,000' : '')
+        : '') +
       (m.nextSlab ? ' • agla slab ' + esc(m.nextSlab.needFiles) + ' file door' : ' • top slab') +
       '</div></div><div style="text-align:right"><b>Rs. ' +
       esc(Number(m.extra || 0).toLocaleString('en-IN')) + '</b>' +
       '<div class="muted small">extra</div></div></div></div>';
   }).join('');
   return '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">DSA Contest (MD only) — ' +
-    '10+ file Rs. 500/file, 20+ file Rs. 1,000/file extra</h3>' +
+    '11vi-20vi file Rs. 500/file, 21vi file se aage Rs. 1,000/file extra</h3>' +
     (rows || '<div class="empty">Koi DSA nahi hai.</div>') + '</div>';
 }
 
