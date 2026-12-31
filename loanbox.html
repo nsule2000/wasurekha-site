@@ -68,17 +68,22 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .filters label{margin-top:0}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:800;background:var(--green2);color:var(--green)}
 .badge.amber{background:#fef3c7;color:var(--amber)}.badge.red{background:#fde8e8;color:var(--red)}.badge.navy{background:#e3ebf7;color:var(--navy)}.badge.grey{background:#eef2f7;color:#475569}
-.pipeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(205px,1fr);gap:8px;overflow-x:auto;padding-bottom:8px}
-.pipe-col{background:#eef2f7;border-radius:12px;padding:7px;min-height:90px}
-.pipe-col h4{margin:1px 2px 7px;font-size:12.5px;color:var(--navy);display:flex;justify-content:space-between}
-.case-card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;margin-bottom:6px;box-shadow:0 1px 3px rgba(18,40,75,.05)}
-.case-card .name{font-weight:900;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
-.case-card .meta{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.case-card .amt{font-weight:900;color:var(--green);font-size:13px}
-.case-card .badge{padding:1px 7px;font-size:10.5px}
-.case-card .btn.small{padding:4px 10px;font-size:12px}
-.case-card .icon-btn{padding:4px 8px}
-@media(max-width:700px){.pipeline{grid-auto-columns:minmax(172px,1fr);gap:6px}.case-card{padding:6px 8px}}
+/* Compact case card aur chhota (2026-12-31 user: "aur thode
+   chhote icon banao"): column/card/icon sab thode chhote,
+   naam-rakam-bank-Kholein-WhatsApp-call sab waisa hi. Sirf
+   Cases pipeline card par asar, baki screen ke button wahi. */
+.pipeline{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(178px,1fr);gap:6px;overflow-x:auto;padding-bottom:6px}
+.pipe-col{background:#eef2f7;border-radius:9px;padding:5px;min-height:70px}
+.pipe-col h4{margin:0 2px 5px;font-size:11.5px;color:var(--navy);display:flex;justify-content:space-between}
+.case-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:5px 7px;margin-bottom:4px;box-shadow:0 1px 2px rgba(18,40,75,.05)}
+.case-card .name{font-weight:900;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.case-card .meta{font-size:10.5px;color:var(--muted);line-height:1.25;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.case-card .amt{font-weight:900;color:var(--green);font-size:12px}
+.case-card .badge{padding:0 6px;font-size:9.5px}
+.case-card .btn.small{padding:3px 9px;font-size:11px}
+.case-card .icon-btn{width:29px;height:29px;padding:0}
+.case-card .icon-btn svg{width:14px;height:14px}
+@media(max-width:700px){.pipeline{grid-auto-columns:minmax(152px,1fr);gap:5px}.case-card{padding:5px 6px}}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row.between{justify-content:space-between}
 .list-item{border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:10px;background:#fff}
 .muted{color:var(--muted);font-size:13px}.small{font-size:12.5px}
@@ -110,12 +115,16 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .note-box{background:#fff8e6;border:1px solid #f0d9a8;border-radius:12px;padding:11px 13px;font-size:13.5px;margin:10px 0}
 .warn-box{background:#fde8e8;border:1px solid #f3b8b8;border-radius:12px;padding:11px 13px;font-size:13.5px;margin:10px 0;color:#7a1f1f}
 .ok-box{background:var(--green2);border:1px solid #bfe3d4;border-radius:12px;padding:11px 13px;font-size:13.5px;margin:10px 0;color:#14532d}
+.back-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.back-btn{border:1px solid var(--line);background:#fff;color:#701a08;border-radius:999px;
+ padding:8px 16px;font-weight:900;font-size:14px;box-shadow:0 1px 4px rgba(36,16,22,.08)}
+.back-btn:active{transform:scale(.97)}
 .subtabs{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 12px}
 .subtabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-weight:800;color:#475569;font-size:13px}
 .subtabs button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
 .kv{display:grid;grid-template-columns:150px 1fr;gap:5px 12px;font-size:14px;margin:8px 0}
 .kv b{color:var(--muted);font-weight:700}
-@media print{.topbar,.nav,.bottom-nav,.save-bar,.no-print{display:none!important}.wrap{padding:0}}
+@media print{.topbar,.nav,.bottom-nav,.save-bar,.back-bar,.no-print{display:none!important}.wrap{padding:0}}
 </style>
 
 <style>
@@ -262,7 +271,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-30-hr-live-v9'
+  APP_VERSION: '2026-12-31-contest-comingsoon-v12'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -536,6 +545,7 @@ var state = {
   mustChangePassword: false, pendingPasswordChange: null,
   db: { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null },
   caseView: 'pipeline', leadView: 'all', dashMonth: '', lastActivity: Date.now(), idleWarned: false,
+  navStack: [],
   filters: { leadQ: '', leadStatus: 'All', leadDept: 'All', caseQ: '', caseProduct: 'All', caseBank: 'All', caseDept: 'All', caseStages: null,
              caseStaff: 'All', caseStage: 'All', caseFrom: '', caseTo: '', dashDept: 'All',
              loginFrom: '', loginTo: '', reportMonth: '', perfMonth: '', invoiceMonth: '' }
@@ -593,6 +603,92 @@ function visibleAllStages() { return visibleStages().concat(['Rejected']); }
 function displayStage(stage) {
   var st = canonicalStage(stage);
   return (!isAdmin() && st === 'Payout') ? 'Disbursement' : st;
+}
+/* Stage step by step (2026-12-31, user ka niyam):
+   Lead -> Documents -> Bank Login -> Sanction ->
+   Disbursement -> Payout (Payout sirf MD).
+   Staff/DSA sirf agla ek stage le sakta hai — skip nahi,
+   peeche nahi. Rejected kisi bhi stage se ho sakta hai,
+   lekin Rejected se wapas sirf MD la sakta hai. Naya case
+   staff ke liye Lead se hi shuru hoga. MD ko sab allowed.
+   Yahi rok server (worker) par bhi hai, purana page ya
+   bypass chalega nahi. */
+function canMoveStage(fromStage, toStage) {
+  if (isAdmin()) return true;
+  var from = canonicalStage(fromStage), to = canonicalStage(toStage);
+  if (from === to) return true;
+  /* Payout wala case staff ko Disbursement dikhta hai;
+     wahi chuna to asal stage server bacha leta hai. */
+  if (from === 'Payout' && to === 'Disbursement') return true;
+  if (from === 'Payout' || from === 'Rejected') return false;
+  if (to === 'Rejected') return true;
+  if (to === 'Payout') return false;
+  return STAGES.indexOf(to) === STAGES.indexOf(from) + 1;
+}
+function stageOptionsFor(currentStage) {
+  if (isAdmin()) return visibleAllStages();
+  var cur = canonicalStage(currentStage);
+  if (cur === 'Rejected') return [['Rejected', 'Rejected — wapas sirf MD la sakta hai']];
+  if (cur === 'Payout') return [['Disbursement', 'Disbursement — agla step MD ke paas hai']];
+  var opts = [[cur, cur + ' (abhi wala stage)']];
+  var next = STAGES[STAGES.indexOf(cur) + 1];
+  if (next && next !== 'Payout') opts.push([next, next + ' (agla step)']);
+  opts.push(['Rejected', 'Rejected']);
+  return opts;
+}
+function stageStepNote(currentStage) {
+  if (isAdmin()) return 'MD: koi bhi stage chun sakte hain. Staff ke liye stage step by step chalega.';
+  var cur = canonicalStage(currentStage);
+  if (cur === 'Rejected') return 'Ye case Rejected hai. Wapas chalana ho to MD se kahen.';
+  if (cur === 'Payout' || cur === 'Disbursement')
+    return 'Stage step by step: agla step MD ke paas hai. Rejected yahin se ho sakta hai.';
+  var next = STAGES[STAGES.indexOf(cur) + 1];
+  return 'Stage step by step: ' + cur + ' ke baad sirf ' + next +
+    ' hoga. Skip ya peeche sirf MD kar sakta hai. Rejected kisi bhi stage se ho sakta hai.';
+}
+function stageStepToast(fromStage, toStage) {
+  toast('Stage step by step badlega — ' + displayStage(fromStage) + ' se seedha ' +
+    displayStage(toStage) + ' nahi hoga. Skip/peeche sirf MD kar sakta hai.');
+}
+/* Stage gate (2026-12-31, user ke 2 niyam):
+   1. Bank Login stage par jaane ke liye bank ka loan
+      application number (LAN/App No.) dalna zaroori.
+   2. Sanction stage par jaane ke liye sanction letter
+      upload karna zaroori.
+   Bina inke staff/DSA ka stage aage nahi badhega. MD bypass
+   kar sakta hai (sample mein aisa rakha hai, user se pakka
+   karna hai). Yahi rok server par bhi hai; letter asal mein
+   server ki alag table mein hai, case mein sirf naam/tareekh
+   (metadata) rehta hai taaki page/load bhari na ho. */
+function caseAppNo(c) {
+  if (!c) return '';
+  if (String(c.lan || '').trim()) return String(c.lan).trim();
+  var list = Array.isArray(c.bankLogins) ? c.bankLogins : [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].lan || '').trim()) return String(list[i].lan).trim();
+  }
+  return '';
+}
+function hasSanctionLetter(c) {
+  return !!(c && c.sanctionLetter && String(c.sanctionLetter.fileName || '').trim());
+}
+/* Gate sandesh, ya null agar ja sakta hai. Sirf stage mein
+   ghusne par lagta hai; pehle se us stage par khade purane
+   case par nahi (warna purana case atak jayega). */
+function stageGateMessage(c, fromStage, toStage) {
+  if (isAdmin()) return null;
+  var from = canonicalStage(fromStage), to = canonicalStage(toStage);
+  if (to === 'Bank Login' && STAGES.indexOf(from) < STAGES.indexOf('Bank Login') &&
+      !caseAppNo(c)) {
+    return 'Bank Login stage ke liye pehle bank ka loan application number dalen. ' +
+      'Bina application number stage aage nahi badhega.';
+  }
+  if (to === 'Sanction' && STAGES.indexOf(from) < STAGES.indexOf('Sanction') &&
+      !hasSanctionLetter(c)) {
+    return 'Sanction stage ke liye pehle sanction letter upload karen ' +
+      '(case ke Sanction hisse mein). Bina sanction letter stage aage nahi badhega.';
+  }
+  return null;
 }
 var MD_ONLY_SECTIONS = ['payout', 'invoice', 'grid', 'business', 'loginreport', 'audit', 'staff', 'dsa'];
 function staffName(id) {
@@ -857,6 +953,11 @@ async function sendSaveJob(job) {
       /* Queue se job processSaveQueue hatata hai; yahan hatane se
          agla (bina bheja) job bhi ud jata tha. */
       return { ok: true, forbidden: true };
+    }
+    if (out && (out.error === 'stage_step' || out.error === 'stage_gate')) {
+      toast(out.message || 'Stage step by step badlega — skip/peeche sirf MD kar sakta hai.');
+      if (out.fresh) handleConflicts([{ collection: 'cases', id: out.fresh.id, fresh: out.fresh }]);
+      return { ok: true, stageStep: true };
     }
     if (out && out.error === 'too_large') {
       toast('This record has become too large — save failed. Please inform the MD.');
@@ -1208,7 +1309,7 @@ function startSession() {
   if (state.mustChangePassword) { showForcedPasswordChange(state.user); return; }
   state.lastActivity = Date.now(); state.idleWarned = false;
   persistSession();
-  state.section = 'dashboard';
+  state.section = 'dashboard'; state.navStack = [];
   if (!state.dashMonth) state.dashMonth = todayIso().slice(0, 7);
   $('login-view').classList.add('hidden');
   $('app-view').classList.remove('hidden');
@@ -1288,6 +1389,7 @@ function navItems() {
              ['pdd', 'PDD / OTC'], ['dpd', 'DPD / Collection']);
   if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid']);
   items.push(['performance', 'Performance']);
+  if (!isPartner()) items.push(['contest', 'Contest']);
   if (!isPartner()) items.push(['daily', 'Daily Reporting']);
   if (!isPartner()) items.push(['hr', 'HR']);
   if (isAdmin()) items.push(['staff', 'Staff'], ['dsa', 'DSA Partner']);
@@ -1305,13 +1407,54 @@ function renderNav() {
     return '<button class="' + (state.section === it[0] ? 'active' : '') + '" onclick="showSection(\'' + it[0] + '\')">' + esc(it[1].split(' ')[0]) + '</button>';
   }).join('');
 }
-function showSection(name) {
+/* Back button (2026-12-31, user ki maang): har screen ke
+   upar Back — pichli screen par le jata hai, lead/case khula
+   ho to pehle woh band hota hai. Phone ka apna back button
+   bhi yahi karta hai, seedha dashboard/app se bahar nahi
+   phenkta. Dashboard par Back nahi dikhta (uske peeche kuch
+   nahi hai). */
+function sectionLabel(name) {
+  var items = navItems();
+  for (var i = 0; i < items.length; i++) if (items[i][0] === name) return items[i][1];
+  return name === 'dashboard' ? 'Dashboard' : name;
+}
+function backBarHtml() {
+  if (state.section === 'dashboard') return '';
+  var prev = state.navStack.length ? state.navStack[state.navStack.length - 1] : 'dashboard';
+  return '<div class="back-bar"><button type="button" class="back-btn" ' +
+    'onclick="goBack()" aria-label="Back">&#8592; Back</button>' +
+    '<span class="muted small">' + esc(sectionLabel(prev)) + ' par wapas</span></div>';
+}
+function goBack() {
+  var modal = $('modal-bg');
+  if (modal && modal.classList.contains('open')) { closeModal(); return; }
+  var prev = state.navStack.length ? state.navStack.pop() : 'dashboard';
+  if (prev === state.section) prev = 'dashboard';
+  showSection(prev, true);
+}
+function showSection(name, fromBack) {
   if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(name) !== -1) name = 'dashboard';
+  if (!fromBack && state.user && name !== state.section) {
+    state.navStack.push(state.section);
+    if (state.navStack.length > 30) state.navStack.shift();
+    try { history.pushState({ loanbox: name }, ''); } catch (e) {}
+  }
   state.section = name;
   renderNav();
   renderSection();
   window.scrollTo(0, 0);
 }
+/* Phone/browser back: modal band, warna pichli screen. */
+window.addEventListener('popstate', function () {
+  if (!state.user) return;
+  var modal = $('modal-bg');
+  if (modal && modal.classList.contains('open')) { closeModal(); return; }
+  if (state.navStack.length) {
+    var prev = state.navStack.pop();
+    if (prev === state.section) prev = 'dashboard';
+    showSection(prev, true);
+  }
+});
 /* Search typing par har akshar par poora section dobara banta tha
    aur focus bhi chala jata tha — slow lagta tha. Ab 180ms ruk
    kar ek baar render hota hai aur focus/cursor wapas aa jata hai. */
@@ -1339,11 +1482,11 @@ function renderSection() {
     dashboard: renderDashboard, reminder: renderReminder, dialer: renderDialer, leads: renderLeads, cases: renderCases,
     documents: renderDocuments, disbursement: renderDisbursement, pdd: renderPdd, dpd: renderDpd,
     payout: renderPayout, invoice: renderInvoice, grid: renderGrid, performance: renderPerformance,
-    daily: renderDaily, hr: renderHr, staff: renderStaff, dsa: renderDsa, reports: renderReports,
+    daily: renderDaily, hr: renderHr, contest: renderContest, staff: renderStaff, dsa: renderDsa, reports: renderReports,
     eligibility: renderEligibility, business: renderBusiness, loginreport: renderLoginReport,
     audit: renderAudit
   }[state.section];
-  root.innerHTML = fn ? fn() : '<div class="empty">Section not found.</div>';
+  root.innerHTML = backBarHtml() + (fn ? fn() : '<div class="empty">Section not found.</div>');
 }
 
 /* ---------------- HR module (2026-12-30) ----------------
@@ -1675,10 +1818,20 @@ function hrDocHtml(doc, r) {
 }
 
 /* ---------------- Modal / form helpers ---------------- */
-function openModal(html) { $('modal-box').innerHTML = html; $('modal-bg').classList.add('open'); }
+function openModal(html) {
+  var wasOpen = $('modal-bg').classList.contains('open');
+  $('modal-box').innerHTML = html; $('modal-bg').classList.add('open');
+  /* Lead/case khulne par phone back dabane se yahi band ho,
+     dashboard par na phenke. */
+  if (!wasOpen && state.user) {
+    try { history.pushState({ loanboxModal: 1 }, ''); } catch (e) {}
+  }
+}
 function closeModal() { $('modal-bg').classList.remove('open'); $('modal-box').innerHTML = ''; }
 function modalHead(title) {
-  return '<div class="row between"><h3 style="margin:0">' + esc(title) + '</h3>' +
+  return '<div class="row between" style="gap:10px">' +
+    '<button type="button" class="back-btn" onclick="goBack()" aria-label="Back">&#8592; Back</button>' +
+    '<h3 style="margin:0;flex:1">' + esc(title) + '</h3>' +
     '<button class="btn small secondary" onclick="closeModal()">Close</button></div>';
 }
 function fld(id, label, value, type, full) {
@@ -2561,6 +2714,173 @@ function dashboardStats(ym, deptFilter) {
     dpdCount: dpdCount, payoutPending: payoutPending, payoutPendingAmt: payoutPendingAmt
   };
 }
+/* ---------------- Quarter Champion Contest (Jan-Mar 2027) ----------------
+   31 Dec 2026 tak Coming Soon banner/screen; 1 Jan 2027 se
+   leaderboard apne aap chalu (server tareekh dekh kar deta
+   hai, page dobara upload nahi karna padega). 3 group:
+   Operations / Sales / Telecaller, jeet Target % se.
+   Payout rakam yahan kabhi nahi dikhti. */
+var CONTEST_BREAKUP_LABELS = {
+  login: 'Case Login', sanction: 'Sanction', disbursement: 'Disbursement',
+  pdd: 'PDD / OTC Close', leads: 'Qualified Lead', meetings: 'Visit / Meeting',
+  calls: 'Call (har 20 par 1)', callback: 'Callback', interested: 'Interested',
+  conversion: 'Lead se Login/Disbursement', daily: 'Daily Reporting',
+  attendance: 'Attendance', bonus: 'Zero Absent Bonus', backoffice: 'Back Office Kaam'
+};
+function contestUi() {
+  if (!state.contest) {
+    state.contest = { data: null, loading: false, error: '',
+      group: '', period: 'month' };
+  }
+  return state.contest;
+}
+function contestBannerHtml() {
+  if (isPartner()) return '';
+  var today = todayIso();
+  if (today < '2027-01-01') {
+    return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
+      'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
+      '<div style="font-size:20px;font-weight:800">Coming Soon Contest</div>' +
+      '<div style="margin-top:4px">Kal 1 January se Quarter Champion Contest aa raha hai — ' +
+      'Operations, Sales aur Telecaller, teeno ki alag race. Inaam kul Rs. 10,000 tak!</div>' +
+      '<div style="margin-top:8px;font-weight:700">Apna group aur target dekhen &#8594;</div></div>';
+  }
+  if (today <= '2027-03-31') {
+    return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
+      'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
+      '<div style="font-size:18px;font-weight:800">Quarter Champion Contest — Live</div>' +
+      '<div style="margin-top:4px">Apni rank aur points dekhen. Inaam kul Rs. 10,000 tak!</div></div>';
+  }
+  return '';
+}
+async function loadContest(force) {
+  var c = contestUi();
+  if (c.loading) return;
+  c.loading = true; c.error = '';
+  try {
+    var out = await postJson({ type: 'contestData',
+      sessionToken: state.sessionToken, period: c.period,
+      force: !!(force && isAdmin()) });
+    if (!out || !out.ok) {
+      c.error = out && out.error === 'session_expired'
+        ? 'Session expired — please login again.'
+        : 'Contest data could not load. Please try again.';
+    } else {
+      c.data = out;
+      if (!c.group) c.group = out.myGroup || 'Operations';
+    }
+  } catch (e) {
+    c.error = 'Contest data could not load. Please check your internet connection.';
+  }
+  c.loading = false;
+  if (state.section === 'contest') renderSection();
+}
+function contestSetPeriod(p) {
+  var c = contestUi();
+  c.period = p; c.data = null;
+  renderSection();
+}
+function contestSetGroup(g) {
+  contestUi().group = g;
+  renderSection();
+}
+function contestRulesHtml() {
+  return '<div class="card"><h3 style="margin-top:0">Contest ke niyam</h3>' +
+    '<p><b>Samay:</b> 1 January se 31 March 2027. Har mahina Monthly Champion, ' +
+    '1 April ko Quarter Champion.</p>' +
+    '<p><b>3 group, alag race:</b> Operations (HL/LAP, PL/BL, Used Car, Back Office), ' +
+    'Sales, Telecaller. Jeet <b>Target %</b> se hogi — jiska target ka % sabse zyada, wahi champion.</p>' +
+    '<p><b>Points pakke kaam par:</b> Bank Login par loan application number, ' +
+    'Sanction par sanction letter upload zaroori hai. Disbursement, PDD close, ' +
+    'qualified lead, call/Interested, Daily Reporting aur attendance par bhi points milenge.</p>' +
+    '<p><b>Inaam:</b> Quarter Champion ke liye kul Rs. 10,000 tak — inaam, family dinner, ' +
+    'extra leave aur Wall of Fame. Poori team target poora kare to sabki party.</p>' +
+    '<p class="muted">Points din mein ek baar gin kar update hote hain.</p></div>';
+}
+function renderContest() {
+  var c = contestUi();
+  if (!c.data && !c.loading && !c.error) loadContest(false);
+  var html = '<h2>Quarter Champion Contest</h2>';
+  if (c.loading && !c.data) return html + '<div class="empty">Contest load ho raha hai...</div>';
+  if (c.error && !c.data) {
+    return html + '<div class="empty">' + esc(c.error) +
+      '<br><br><button class="btn" onclick="loadContest(true)">Try Again</button></div>';
+  }
+  var d = c.data || {};
+  if (d.comingSoon) {
+    html += '<div class="card" style="background:linear-gradient(135deg,#701a08,#b81e06);' +
+      'color:#fff;border:none;text-align:center;padding:28px 16px">' +
+      '<div style="font-size:28px;font-weight:800">Coming Soon Contest</div>' +
+      '<div style="margin-top:8px;font-size:16px">Kal se contest aa raha hai — ' +
+      '1 January 2027 se 31 March 2027</div>' +
+      '<div style="margin-top:6px">Inaam kul Rs. 10,000 tak</div></div>';
+    html += (d.groups || []).map(function (g) {
+      return '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">' +
+        esc(g.group) + '</h3>' + g.members.map(function (m) {
+          return '<div class="list-item"><b>' + esc(m.name) + '</b> ' +
+            '<span class="badge">' + esc(m.dept) + '</span>' +
+            '<div class="muted small">Mahine ka target: ' + esc(m.target) + ' points</div></div>';
+        }).join('') + '</div>';
+    }).join('');
+    return html + contestRulesHtml();
+  }
+  var group = c.group || d.myGroup || 'Operations';
+  html += '<div class="subtabs">' +
+    [['month', 'This Month'], ['quarter', 'Quarter']].map(function (t) {
+      return '<button class="' + (c.period === t[0] ? 'active' : '') +
+        '" onclick="contestSetPeriod(\'' + t[0] + '\')">' + t[1] + '</button>';
+    }).join('') + '</div>';
+  html += '<div class="subtabs">' +
+    ['Operations', 'Sales', 'Telecaller'].map(function (g) {
+      return '<button class="' + (group === g ? 'active' : '') +
+        '" onclick="contestSetGroup(\'' + g + '\')">' + g + '</button>';
+    }).join('') + '</div>';
+  if (isAdmin()) {
+    html += '<div class="row" style="margin:8px 0"><button class="btn small secondary" ' +
+      'onclick="loadContest(true)">Points Refresh (MD)</button>' +
+      '<span class="muted small">Points din mein ek baar apne aap gin te hain.</span></div>';
+  }
+  var gdata = (d.groups || []).filter(function (g) { return g.group === group; })[0];
+  var members = gdata ? gdata.members : [];
+  html += '<div class="card"><h3 style="margin-top:0">' + esc(group) + ' Leaderboard' +
+    (c.period === 'quarter' ? ' — Quarter (Jan-Mar)' : ' — This Month') + '</h3>';
+  if (!members.length) html += '<div class="empty">Is group mein koi nahi hai.</div>';
+  html += members.map(function (m) {
+    var pct = Math.min(100, Number(m.targetPct) || 0);
+    var key = m.key || {};
+    var keyText = group === 'Telecaller'
+      ? 'Call ' + (key.calls || 0) + ' • Interested ' + (key.interested || 0)
+      : 'Login ' + (key.login || 0) + ' • Sanction ' + (key.sanction || 0) +
+        ' • Disbursed ' + (key.disbursed || 0) + ' • PDD ' + (key.pdd || 0) +
+        ' • Lead ' + (key.leads || 0);
+    return '<div class="list-item"' + (m.isMe
+      ? ' style="border:2px solid #159a12;background:#f2fbf0"' : '') + '>' +
+      '<div class="row between"><div><b>#' + esc(m.rank) + ' ' + esc(m.name) + '</b> ' +
+      (m.rank === 1 ? '<span class="badge" style="background:#159a12;color:#fff">Champion</span>' : '') +
+      (m.isMe ? '<span class="badge">Aap</span>' : '') +
+      '<div class="muted small">' + esc(m.dept) + ' • ' + esc(keyText) + '</div></div>' +
+      '<div style="text-align:right"><b>' + esc(m.points) + '</b> / ' + esc(m.target) +
+      ' points<div class="muted small">' + esc(m.targetPct) + '% target</div></div></div>' +
+      '<div style="height:8px;background:#f0e2dc;border-radius:6px;margin-top:8px;overflow:hidden">' +
+      '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#159a12,#f07d00)"></div></div></div>';
+  }).join('') + '</div>';
+  var me = null;
+  (d.groups || []).forEach(function (g) {
+    g.members.forEach(function (m) { if (m.isMe) me = m; });
+  });
+  if (me) {
+    var rows = Object.keys(CONTEST_BREAKUP_LABELS).filter(function (k) {
+      return me.breakup && me.breakup[k];
+    }).map(function (k) {
+      return '<div class="row between list-item"><span>' +
+        esc(CONTEST_BREAKUP_LABELS[k]) + '</span><b>' + esc(me.breakup[k]) + '</b></div>';
+    }).join('');
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">My Points — ' +
+      esc(me.name) + ' (' + esc(me.points) + ' points, ' + esc(me.targetPct) + '% target)</h3>' +
+      (rows || '<div class="empty">Abhi points nahi bane hain. Kaam shuru karen!</div>') + '</div>';
+  }
+  return html + contestRulesHtml();
+}
 function renderDashboard() {
   var ym = state.dashMonth || todayIso().slice(0, 7);
   var deptFilter = isAdmin() ? (state.filters.dashDept || 'All') : 'All';
@@ -2578,6 +2898,7 @@ function renderDashboard() {
   var goSec = function (section, title) {
     return { onclick: "dashGo('" + section + "')", title: title };
   };
+  html += contestBannerHtml();
   html += '<div class="grid cards">' +
     statCard(s.totalCases, 'Total cases this month', 'navy', goCases('All', 'Open all cases this month')) +
     statCard(s.inProcess, 'In-Process case', 'saffron', goCases('InProcess', 'Open in-process cases')) +
@@ -2929,7 +3250,7 @@ function caseCard(c) {
   var pddPend = pdd.items.filter(function (i) { return i.status !== 'Cleared'; }).length;
   /* Compact card (2026-12-30): naam, stage, rakam, bank ek
      nazar mein; Kholein/WhatsApp/call button wahi, jagah kam. */
-  return '<div class="case-card"><div class="row between" style="gap:6px;flex-wrap:nowrap">' +
+  return '<div class="case-card"><div class="row between" style="gap:4px;flex-wrap:nowrap">' +
     '<span class="name">' + esc(c.customerName) + '</span>' +
     stageBadge(canonicalStage(c.stage)) + '</div>' +
     '<div class="meta"><span class="amt">' +
@@ -2941,7 +3262,7 @@ function caseCard(c) {
     (c.dpd && Number(c.dpd.days) > 0 && c.dpd.status !== 'Regular'
       ? ' <span class="badge red">DPD ' + esc(c.dpd.days) + 'd</span>' : '') +
     '</div>' +
-    '<div class="row" style="margin-top:5px;gap:6px">' +
+    '<div class="row" style="margin-top:4px;gap:5px">' +
     '<button class="btn small" onclick="openCaseDetail(\'' + escJs(c.id) + '\')">Kholein</button>' +
     waBtn(c.phone) + callBtn(c.phone) + '</div></div>';
 }
@@ -2966,7 +3287,9 @@ function openCaseForm(id, asDraft, fromLead) {
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
     fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : lead ? lead.amount : '', 'number') +
-    sel('cf-stage', 'Stage', visibleAllStages(), c ? displayStage(c.stage) : 'Lead') +
+    sel('cf-stage', isAdmin() ? 'Stage' : 'Stage (step by step)',
+        c ? stageOptionsFor(c.stage) : (isAdmin() ? visibleAllStages() : [['Lead', 'Lead (naya case yahin se shuru)']]),
+        c ? displayStage(c.stage) : 'Lead') +
     sel('cf-dept', 'Department', [['', 'No department']].concat(DEPARTMENTS), dept) +
     sel('cf-staff', 'Assigned Staff', [['', 'Not assigned']].concat(state.db.staff
       .filter(function (s) { return s.active !== false; })
@@ -2975,7 +3298,7 @@ function openCaseForm(id, asDraft, fromLead) {
     sel('cf-partner', 'DSA Partner (agar ho)', [['', 'None']].concat(state.db.partners
       .map(function (p) { return [p.code, p.businessName + ' (' + p.code + ')']; })), c ? c.partnerCode : lead ? lead.partnerCode : '') +
     fld('cf-city', 'City', c ? c.city : lead ? lead.city : 'Amravati') +
-    fld('cf-lan', 'Bank LAN / Application No.', c ? c.lan : '') +
+    fld('cf-lan', 'Bank Application No. / LAN (Bank Login ke liye zaroori)', c ? c.lan : '') +
     fld('cf-follow', 'Follow-up date', c ? c.followUpDate : '', 'date') +
     fld('cf-asset', 'Asset (gaadi/property detail)', c ? c.asset : '', 'text', true) +
     txt('cf-note', 'Note', c ? c.note : lead ? lead.note : '', true) +
@@ -2997,6 +3320,21 @@ function openCaseForm(id, asDraft, fromLead) {
 async function saveCaseForm(id, asDraft, fromLead) {
   var name = val('cf-name');
   if (!name && !asDraft) { toast('Please enter the customer name.'); return; }
+  var chosenStage = val('cf-stage');
+  var existingCase = id ? findCase(id) : null;
+  if (!isAdmin() && !existingCase && chosenStage !== 'Lead') {
+    toast('Naya case Lead stage se shuru hoga — stage step by step badlega.'); return;
+  }
+  if (existingCase && !canMoveStage(existingCase.stage, chosenStage)) {
+    stageStepToast(existingCase.stage, chosenStage); return;
+  }
+  /* Stage gate: Bank Login = application number (form wala
+     khaana), Sanction = letter pehle upload. */
+  if (existingCase) {
+    var gateCase = Object.assign({}, existingCase, { lan: val('cf-lan') });
+    var gateMsg = stageGateMessage(gateCase, existingCase.stage, chosenStage);
+    if (gateMsg) { toast(gateMsg); return; }
+  }
   var c = id ? findCase(id) : null;
   var isNew = !c;
   if (!c) {
@@ -3099,8 +3437,10 @@ function caseInfoHtml(c) {
     '<b>City / Asset</b><span>' + esc(c.city || '—') + (c.asset ? ' • ' + esc(c.asset) : '') + '</span>' +
     '<b>Follow-up</b><span>' + esc(c.followUpDate || '—') + '</span>' +
     '<b>Note</b><span>' + esc(c.note || '—') + '</span></div>' +
+    '<div class="note-box">' + esc(stageStepNote(c.stage)) + '</div>' +
     '<div class="form-grid">' +
-    sel('st-stage', 'Stage badlein', visibleAllStages(), displayStage(c.stage)) +
+    sel('st-stage', 'Stage badlein', stageOptionsFor(c.stage), displayStage(c.stage)) +
+    fld('st-appno', 'Bank Application No. (Bank Login ke liye zaroori)', caseAppNo(c)) +
     fld('st-follow', 'Follow-up date', c.followUpDate, 'date') +
     txt('st-note', 'Stage note', '', true) + '</div>' +
     '<div class="row" style="margin-top:10px">' +
@@ -3121,6 +3461,18 @@ async function saveStageForm(id) {
         '\n\nMove the case to Bank Login anyway?')) return;
   }
   var old = canonicalStage(c.stage);
+  if (!canMoveStage(old, newStage)) { stageStepToast(old, newStage); return; }
+  /* Stage gate: application number yahin dala ja sakta hai;
+     sanction letter Sanction hisse se upload hoga. */
+  var appNo = val('st-appno');
+  var gateMsg2 = stageGateMessage(
+    Object.assign({}, c, { lan: appNo || c.lan }), old, newStage);
+  if (gateMsg2) {
+    toast(gateMsg2);
+    if (newStage === 'Sanction') openCaseDetail(id, 'sanction');
+    return;
+  }
+  if (appNo) c.lan = appNo;
   if (!isAdmin() && old === 'Payout') newStage = 'Payout';
   if (!isAdmin() && newStage === 'Payout') newStage = 'Disbursement';
   c.stage = newStage;
@@ -3227,15 +3579,45 @@ async function saveBankForm(caseId, idx) {
   if (idx == null) c.bankLogins.push(rec); else c.bankLogins[idx] = rec;
   if (rec.lan) c.lan = rec.lan;
   if (rec.bank) c.bank = rec.bank;
+  /* Application number mil gaya aur case Documents par hai
+     to Bank Login stage pura ho gaya. Lead par hai to pehle
+     Documents step hoga (step by step niyam). */
+  var bankStageMoved = false;
+  if (rec.lan && canonicalStage(c.stage) === 'Documents') {
+    c.stage = 'Bank Login'; bankStageMoved = true;
+    caseHistory(c, 'Bank Login', 'Application No. ' + rec.lan + ' mila — Bank Login stage pura');
+  }
   caseHistory(c, canonicalStage(c.stage), 'Bank login: ' + rec.bank + ' • ' + rec.status);
   await saveCase(c, 'Bank login record', c.id + ' • ' + rec.bank + ' • ' + rec.status);
   openCaseDetail(caseId, 'bank');
+  if (bankStageMoved) toast('Application number mil gaya — case Bank Login stage par chala gaya.');
+  else if (!rec.lan && stageIndex(c.stage) < stageIndex('Bank Login'))
+    toast('Bank login record save ho gaya. Bank Login stage ke liye application number dalna zaroori hai.');
 }
 async function deleteBankLogin(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
   c.bankLogins.splice(idx, 1);
   await saveCase(c, 'Bank login record delete', c.id);
   openCaseDetail(caseId, 'bank');
+}
+function sanctionLetterHtml(c) {
+  var l = c.sanctionLetter || {};
+  var has = hasSanctionLetter(c);
+  return '<div class="' + (has ? 'ok-box' : 'warn-box') + '" style="margin-top:12px">' +
+    (has
+      ? '<b>Sanction letter upload hai:</b> ' + esc(l.fileName) +
+        (l.uploadedAt ? ' • ' + esc(l.uploadedAt) : '') +
+        (l.uploadedBy ? ' • ' + esc(l.uploadedBy) : '') +
+        ' <button class="btn small secondary" onclick="viewSanctionLetter(\'' +
+        escJs(c.id) + '\')">Letter Dekhen</button>'
+      : '<b>Sanction letter abhi upload nahi hai.</b> Bina sanction letter ' +
+        'case Sanction stage par nahi jayega. Neeche letter ki photo ya PDF chunen.') +
+    '<div class="row" style="margin-top:8px">' +
+    '<input type="file" id="sn-letter-file" accept="image/*,application/pdf" style="flex:1;min-width:180px">' +
+    '<button class="btn small" onclick="uploadSanctionLetter(\'' + escJs(c.id) + '\')">' +
+    (has ? 'Letter Badlen' : 'Sanction Letter Upload') + '</button></div>' +
+    '<div class="muted small">Photo phone se seedhi chalegi, system khud chhoti ' +
+    'karke save karega. PDF 900 KB se chhoti ho.</div></div>';
 }
 function caseSanctionHtml(c) {
   var s = c.sanction || {};
@@ -3247,6 +3629,7 @@ function caseSanctionHtml(c) {
     fld('sn-emi', 'EMI (Rs.) — leave blank to auto-calculate', s.emi || c.emi || '', 'number') +
     fld('sn-fee', 'Processing fee (Rs.)', s.fee || '', 'number') +
     txt('sn-terms', 'Sanction shartein / note', s.terms || '', true) + '</div>' +
+    sanctionLetterHtml(c) +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveSanction(\'' + escJs(c.id) + '\')">Save</button></div>';
 }
 async function saveSanction(id) {
@@ -3256,13 +3639,112 @@ async function saveSanction(id) {
   c.sanction = { amount: amount, date: val('sn-date'), roi: roi, tenure: tenure,
                  emi: emi, fee: num('sn-fee'), terms: val('sn-terms') };
   c.sanctionAmount = amount; c.roi = roi; c.tenure = tenure; c.emi = emi;
-  if (amount > 0 && stageIndex(c.stage) < stageIndex('Sanction')) {
-    c.stage = 'Sanction';
+  var sanctionStageMoved = false;
+  var letterGate = stageGateMessage(c, c.stage, 'Sanction');
+  if (amount > 0 && stageIndex(c.stage) < stageIndex('Sanction') &&
+      canMoveStage(c.stage, 'Sanction') && !letterGate) {
+    c.stage = 'Sanction'; sanctionStageMoved = true;
     caseHistory(c, 'Sanction', 'Sanction ' + fmtRs(amount) + ' • EMI ' + fmtRs(emi));
   }
   await saveCase(c, 'Sanction detail', c.id + ' • ' + fmtRs(amount));
   openCaseDetail(id, 'sanction');
-  toast('Sanction Saving. EMI: ' + fmtRs(emi));
+  toast(amount > 0 && !sanctionStageMoved && stageIndex(c.stage) < stageIndex('Sanction')
+    ? (letterGate && canMoveStage(c.stage, 'Sanction')
+        ? 'Sanction detail save ho gaya, lekin ' + letterGate
+        : 'Sanction detail save ho gaya, lekin stage step by step badlega — pehle ' +
+          displayStage(c.stage) + ' ke baad wala stage pura karen.')
+    : 'Sanction Saving. EMI: ' + fmtRs(emi));
+}
+/* Sanction letter upload: photo browser mein hi chhoti
+   (max 1400px, JPEG) ho jati hai, isliye D1 par bojh nahi
+   padta aur kharcha zero rehta hai. Letter server ki alag
+   table mein jata hai; case mein sirf naam/tareekh rehta
+   hai, isliye roz ka load/save bhari nahi hota. */
+function readFileAsDataUrl(file) {
+  return new Promise(function (resolve, reject) {
+    var r = new FileReader();
+    r.onload = function () { resolve(String(r.result || '')); };
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+}
+async function shrinkImageDataUrl(file) {
+  var url = URL.createObjectURL(file);
+  try {
+    var img = await new Promise(function (resolve, reject) {
+      var i = new Image();
+      i.onload = function () { resolve(i); };
+      i.onerror = reject;
+      i.src = url;
+    });
+    var maxSide = 1400;
+    var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    var out = canvas.toDataURL('image/jpeg', 0.72);
+    if (out.length > 700000) out = canvas.toDataURL('image/jpeg', 0.55);
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadSanctionLetter(caseId) {
+  var c = findCase(caseId); if (!c) return;
+  var input = $('sn-letter-file');
+  var file = input && input.files && input.files[0];
+  if (!file) { toast('Pehle sanction letter ki photo ya PDF chunen.'); return; }
+  var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  var isImage = /^image\//.test(file.type);
+  if (!isPdf && !isImage) { toast('Sirf photo (image) ya PDF letter chalega.'); return; }
+  if (isPdf && file.size > 900000) {
+    toast('PDF bahut badi hai (900 KB se chhoti ho). Letter ki photo bhej den, woh chalegi.');
+    return;
+  }
+  toast('Sanction letter upload ho raha hai...');
+  try {
+    var dataUrl = isImage ? await shrinkImageDataUrl(file)
+                          : await readFileAsDataUrl(file);
+    if (dataUrl.length > 1250000) {
+      toast('Letter file bahut badi hai. Photo ko thoda door se / kam size mein bhejen.');
+      return;
+    }
+    var out = await postJson({ type: 'sanctionLetterUpload',
+      sessionToken: state.sessionToken, caseId: caseId,
+      fileName: file.name, mime: isPdf ? 'application/pdf' : 'image/jpeg',
+      dataUrl: dataUrl });
+    if (!out || !out.ok) {
+      toast('Letter upload nahi hua' + (out && out.message ? ' — ' + out.message : '') +
+        '. Dobara try karen.');
+      return;
+    }
+    c.sanctionLetter = out.letter;
+    caseHistory(c, displayStage(c.stage), 'Sanction letter upload: ' + out.letter.fileName);
+    await saveCase(c, 'Sanction letter upload', c.id + ' • ' + out.letter.fileName);
+    openCaseDetail(caseId, 'sanction');
+    toast('Sanction letter upload ho gaya. Ab case Sanction stage par ja sakta hai.');
+  } catch (e) {
+    toast('Letter upload nahi hua — network check karke dobara try karen.');
+  }
+}
+async function viewSanctionLetter(caseId) {
+  toast('Sanction letter khul raha hai...');
+  try {
+    var out = await postJson({ type: 'sanctionLetterGet',
+      sessionToken: state.sessionToken, caseId: caseId });
+    if (!out || !out.ok || !out.dataUrl) {
+      toast('Letter nahi mila' + (out && out.message ? ' — ' + out.message : '') + '.');
+      return;
+    }
+    var win = window.open('', '_blank');
+    if (!win) { toast('Popup band hai — browser mein popup allow karke dobara try karen.'); return; }
+    if (out.mime === 'application/pdf') {
+      win.document.write('<iframe src="' + out.dataUrl +
+        '" style="border:0;width:100%;height:100vh"></iframe>');
+    } else {
+      win.document.write('<img src="' + out.dataUrl + '" style="max-width:100%">');
+    }
+    win.document.close();
+  } catch (e) { toast('Letter nahi khula — dobara try karen.'); }
 }
 function caseDisbHtml(c) {
   var d = c.disbursement || {};
@@ -3304,9 +3786,12 @@ async function saveDisbursement(id) {
     releaseDate: val('db-releasedate'), note: val('db-note') };
   c.disbursedAmount = c.disbursement.disbursedAmount;
   c.disbursedDate = c.disbursement.date;
+  var disbStageHeld = false;
   if (isActuallyDisbursed(c) && stageIndex(c.stage) < stageIndex('Disbursement')) {
-    c.stage = 'Disbursement';
-    caseHistory(c, 'Disbursement', 'Disbursed ' + fmtRs(c.disbursement.disbursedAmount));
+    if (canMoveStage(c.stage, 'Disbursement')) {
+      c.stage = 'Disbursement';
+      caseHistory(c, 'Disbursement', 'Disbursed ' + fmtRs(c.disbursement.disbursedAmount));
+    } else disbStageHeld = true;
   }
   if (isActuallyDisbursed(c) && !ensurePdd(c).items.length) {
     var due = new Date(); due.setDate(due.getDate() + 30);
@@ -3317,6 +3802,7 @@ async function saveDisbursement(id) {
   }
   await saveCase(c, 'Disbursement detail', c.id + ' • ' + fmtRs(c.disbursement.disbursedAmount));
   openCaseDetail(id, 'disb');
+  if (disbStageHeld) toast('Disbursement detail save ho gaya, lekin stage step by step badlega — pehle Sanction stage tak le jayen.');
 }
 function openDoForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
