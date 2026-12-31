@@ -196,20 +196,60 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style>
-.dialer-lead{max-width:640px;margin-left:auto;margin-right:auto}
-.dialer-name{font-size:28px;margin:12px 0 2px;color:var(--navy)}
-.dialer-mobile{display:block;font-size:22px;font-weight:800;letter-spacing:.5px;color:inherit;text-decoration:none}
-.dialer-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-.dialer-meta div{background:var(--bg);border-radius:12px;padding:10px}
-.dialer-meta span{display:block;color:var(--muted);font-size:12px}
-.dialer-call{display:block;text-align:center;font-size:20px;padding:16px;margin-top:14px}
-.dialer-results{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.dialer-results .btn{padding:15px 8px;font-size:16px}
-.dialer-wide{grid-column:1/-1}
-.dialer-bar{height:12px;background:#eef2f7;border-radius:999px;overflow:hidden;margin-top:10px}
+/* Dialer compact (2026-12-31 user: option bahut bade hain,
+   ek screen mein aaye, scroll na karna pade). Sirf dialer
+   screen chhoti, baki LoanBox jaisa tha waisa. Mobile par
+   lead card sabse upar, taaki Call Now + result bina
+   scroll dikhein; stats/category neeche. */
+.dialer-lead{max-width:560px;margin-left:auto;margin-right:auto}
+.dialer-name{color:var(--navy)}
+.dialer-mobile{display:block;font-weight:800;letter-spacing:.5px;color:inherit;text-decoration:none}
+#dialer-root .card{padding:10px 12px;border-radius:12px;margin-top:8px!important}
+#dialer-root h2{font-size:18px}
+#dialer-root h3{font-size:14.5px;margin-bottom:6px}
+#dialer-root label{font-size:11.5px;margin:5px 0 2px}
+#dialer-root input,#dialer-root select{padding:7px 9px;border-radius:9px;font-size:14px}
+#dialer-root textarea{min-height:34px;height:34px;padding:7px 9px;border-radius:9px;font-size:14px;resize:none}
+#dialer-root .form-grid{grid-template-columns:1fr 1fr;gap:0 8px}
+#dialer-root .grid.cards{grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px!important}
+#dialer-root .stat{padding:7px 8px;border-top-width:3px;border-radius:10px}
+#dialer-root .stat .num{font-size:17px}
+#dialer-root .stat .lbl{font-size:10px;margin-top:1px;line-height:1.2}
+#dialer-root .badge{font-size:10.5px;padding:1px 7px}
+#dialer-root .note-box{padding:8px 10px;margin:8px 0}
+.dialer-queue-card{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 8px}
+.dialer-queue-card .form-grid{flex:1 1 220px}
+.dialer-queue-card .row{margin-top:0!important}
+.dialer-queue-card p{flex:1 1 100%;margin:2px 0 0;font-size:11px}
+.dialer-target{font-size:13px}
+.dialer-bar{height:7px;background:#eef2f7;border-radius:999px;overflow:hidden;margin-top:5px}
 .dialer-bar i{display:block;height:100%;background:var(--green)}
-.dialer-line{padding:8px 0;border-bottom:1px solid var(--line)}
+#dialer-root .dialer-name{font-size:20px;margin:5px 0 0;line-height:1.15}
+#dialer-root .dialer-mobile{font-size:17px}
+.dialer-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:7px 0}
+.dialer-meta div{background:var(--bg);border-radius:8px;padding:4px 6px;font-size:12px;overflow-wrap:anywhere}
+.dialer-meta span{display:block;color:var(--muted);font-size:9.5px}
+#dialer-root .dialer-lead p{margin:4px 0;font-size:11.5px}
+#dialer-root .dialer-call{display:block;text-align:center;font-size:16.5px;padding:10px;margin-top:8px}
+.dialer-results{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.dialer-results .btn{padding:9px 3px;font-size:13.5px;line-height:1.15;min-height:38px}
+.dialer-wide{grid-column:1/-1}
+#dialer-root .btn.small{padding:5px 11px;font-size:12.5px}
+.dialer-line{padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
+#dialer-root table{font-size:12.5px}
+#dialer-root td,#dialer-root th{padding:5px}
 .table-wrap{overflow-x:auto}
+@media(max-width:700px){
+  #dialer-root{display:flex;flex-direction:column}
+  #dialer-root>*{order:2;width:100%}
+  #dialer-root>.dialer-head{order:0}
+  #dialer-root>.dialer-lead{order:1}
+  #dialer-root .card{padding:8px 10px}
+  #dialer-root .dialer-name{font-size:19px}
+  #dialer-root .dialer-call{padding:9px;font-size:16px}
+  .dialer-results .btn{padding:8px 2px;font-size:12.5px;min-height:36px}
+  .dialer-meta div{font-size:11px;padding:3px 5px}
+}
 </style>
 <style>
 /* Live10 fix: full screen mobile + install */
@@ -417,7 +457,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-rahul-viewonly-v16'
+  APP_VERSION: '2026-12-31-dialer-compact-v20'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2267,7 +2307,7 @@ function dialerHtml() {
   var settings = data.settings || { target: 100, dailyDefault: 100, daily: {} };
   var target = Number(settings.target) || 100;
   var pct = Math.min(100, Math.round((p.todayCalls || 0) / target * 100));
-  var html = '<div class="row between"><h2 style="margin:0">Auto Dialer' +
+  var html = '<div class="row between dialer-head"><h2 style="margin:0">Auto Dialer' +
     (isDialerViewer() ? ' <span class="badge">View Only</span>' : '') +
     (d.saving ? ' <span class="badge amber">Saving...</span>' : '') +
     '</h2>' +
@@ -2281,10 +2321,10 @@ function dialerHtml() {
       'Calling, call results and settings are not available ' +
       'in this login.</p></div>' +
       '<div class="grid cards" style="margin-top:12px">' +
-      statCard(p.todayCalls || 0, 'Calls today (all telecallers)', 'navy') +
+      statCard(p.todayCalls || 0, 'Calls today', 'navy') +
       statCard(p.todayInterested || 0, 'Interested today', '') +
-      statCard(p.retryPending || 0, 'Retry / Callback pending', 'saffron') +
-      statCard(p.poolRemaining || 0, 'New leads remaining', 'maroon') +
+      statCard(p.retryPending || 0, 'Retry pending', 'saffron') +
+      statCard(p.poolRemaining || 0, 'New leads left', 'maroon') +
       '</div>';
     if (data.report) html += dialerReportHtml(data);
     return html;
@@ -2294,7 +2334,7 @@ function dialerHtml() {
       esc(dialerErrorText({ error: 'daily_write_limit' })) + '</b></div>';
   }
   if (data.isAdmin) {
-    html += '<div class="card" style="margin-top:12px"><div class="form-grid">' +
+    html += '<div class="card dialer-queue-card" style="margin-top:12px"><div class="form-grid">' +
       sel('dialer-telecaller', 'Telecaller', data.telecallers.map(function (t) {
         return [t.id, t.name];
       }), d.telecallerId) +
@@ -2303,9 +2343,9 @@ function dialerHtml() {
       '</div><div class="row" style="margin-top:10px">' +
       '<button class="btn small" onclick="dialerChangeQueue()">Show Queue</button></div>' +
       '<p class="muted small">One lead goes to only one telecaller (lead-lock). ' +
-      'No Answer / Switch Off / Busy leads come back after 2 hours, maximum 3 tries a day for 3 days, then they close as No Response.</p></div>';
+      'No Answer, Switch Off and Busy leads come back next day at 10 AM to the same telecaller. After 9 tries they close as No Response.</p></div>';
   } else {
-    html += '<div class="card" style="margin-top:12px"><div class="form-grid">' +
+    html += '<div class="card dialer-queue-card" style="margin-top:12px"><div class="form-grid">' +
       sel('dialer-category', 'Category',
         ['All', 'Car', 'Salaried', 'Car Loan', 'Secured Loan'], d.category) +
       '</div><div class="row" style="margin-top:10px">' +
@@ -2314,21 +2354,21 @@ function dialerHtml() {
   html += '<div class="grid cards" style="margin-top:12px">' +
     statCard(p.todayCalls || 0, 'Calls today', 'navy') +
     statCard(p.todayInterested || 0, 'Interested today', '') +
-    statCard(p.retryPending || 0, 'Retry / Callback pending', 'saffron') +
-    statCard(p.poolRemaining || 0, 'New leads remaining', 'maroon') +
+    statCard(p.retryPending || 0, 'Retry pending', 'saffron') +
+    statCard(p.poolRemaining || 0, 'New leads left', 'maroon') +
     '</div>' +
-    '<div class="card"><div class="row between"><b>Daily target: ' +
+    '<div class="card dialer-target"><div class="row between"><b>Daily target: ' +
     esc(p.todayCalls || 0) + ' / ' + esc(target) + ' calls (' + pct + '%)</b>' +
     '<span class="muted small">Talk time today (approx): ' +
     esc(dialerFmtTalk(p.todayTalkSeconds)) + '</span></div>' +
     '<div class="dialer-bar"><i style="width:' + pct + '%"></i></div></div>';
 
   if (d.paused) {
-    html += '<div class="card" style="margin-top:12px;text-align:center">' +
+    html += '<div class="card dialer-lead" style="margin-top:12px;text-align:center">' +
       '<h3>Dialer Paused</h3><p class="muted">Take a break. Your queue is saved.</p>' +
       '<button class="btn dialer-call" onclick="dialerPause(false)">Resume Calling</button></div>';
   } else if (!data.current) {
-    html += '<div class="card" style="margin-top:12px;text-align:center">' +
+    html += '<div class="card dialer-lead" style="margin-top:12px;text-align:center">' +
       '<h3>No lead ready right now</h3>' +
       '<p class="muted">Retry and callback leads will appear at their time. ' +
       'If the daily new-lead limit is finished, the MD can increase it in settings below.</p>' +
@@ -2357,7 +2397,7 @@ function dialerHtml() {
       (lead.note ? '<p class="small"><b>Last note:</b> ' + esc(lead.note) + '</p>' : '') +
       '<a class="btn dialer-call" href="tel:+91' + esc(lead.mobile) +
       '" onclick="dialerCallStarted(' + Number(lead.id) + ')">Call Now</a>' +
-      '<div class="form-grid" style="margin-top:12px">' +
+      '<div class="form-grid" style="margin-top:6px">' +
       txt('dialer-note', 'Call note (optional)', '', true) +
       sel('dialer-product', 'Product (if Interested)', PRODUCTS, product) +
       fld('dialer-amount', 'Loan amount Rs. (if Interested)', '', 'number') +
@@ -2382,8 +2422,9 @@ function dialerHtml() {
       '<button class="btn secondary" onclick="dialerSaveResult(\'Busy\')">Busy</button>' +
       '<button class="btn secondary dialer-wide" onclick="dialerSaveResult(\'Switch Off\')">Switch Off</button>' +
       '</div>' +
-      '<p class="muted small">No Answer, Switch Off and Busy leads come back after 2 hours ' +
-      '(maximum 3 tries a day, for 3 days). Wrong Number and Not Interested never come back. ' +
+      '<p class="muted small">No Answer, Switch Off and Busy leads come back tomorrow at 10 AM ' +
+      'in your own queue. ' +
+      'Wrong Number and Not Interested never come back. ' +
       'Interested creates a lead in the Telecaller department.</p>' +
       '<div class="row"><button class="btn small secondary" onclick="dialerPause(true)">Pause</button>' +
       '<button class="btn small secondary" onclick="dialerSkip()">Skip</button></div>' +
