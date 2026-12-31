@@ -317,6 +317,15 @@ body.login-mode .topbar,body.login-mode #save-status,body.login-mode .bottom-nav
 .tk-fs-nums{display:flex;gap:18px;flex-wrap:wrap;font-size:17px;color:#e8cfc0}
 .tk-fs-nums b{font-size:21px;color:#fff}
 .tk-fs-nums b.up{color:#4ade80}.tk-fs-nums b.down{color:#ff9d8a}
+.tk-fs-total.clickable{cursor:pointer}.tk-fs-total.clickable:hover{border-color:#ffb25e;background:rgba(255,178,94,.14)}
+.tk-fs-total small{display:block;color:#ffb25e;font-size:12px;font-weight:800;margin-top:4px}
+.tk-fs-nums span.clickable{cursor:pointer;border-bottom:1px dashed rgba(255,178,94,.6)}
+.tk-fs-list{margin-top:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,178,94,.4);border-radius:20px;padding:18px 20px}
+.tk-fs-list h3{margin:0;font-size:24px;color:#fff}
+.tk-fs-list table{width:100%;border-collapse:collapse;margin-top:12px;font-size:16px}
+.tk-fs-list th{text-align:left;color:#ffb25e;padding:8px 10px;border-bottom:1px solid rgba(255,178,94,.35)}
+.tk-fs-list td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);color:#f5e9e0;vertical-align:top}
+.tk-fs-list a{color:#ffb25e;font-weight:800;text-decoration:none}
 .tk-fs-foot{margin-top:22px;color:#b99c8a;font-size:14px;display:flex;gap:16px;flex-wrap:wrap}
 .tk-live-dot{color:#4ade80}
 @media(max-width:700px){#tk-fs{padding:18px 14px}.tk-fs-title{font-size:24px}.tk-fs-total b{font-size:32px}#tk-fs .tk-item{font-size:18px}.tk-fs-calls{font-size:42px}.tk-fs-clock{font-size:19px}}
@@ -2260,6 +2269,7 @@ function dialerHtml() {
   var pct = Math.min(100, Math.round((p.todayCalls || 0) / target * 100));
   var html = '<div class="row between"><h2 style="margin:0">Auto Dialer' +
     (isDialerViewer() ? ' <span class="badge">View Only</span>' : '') +
+    (d.saving ? ' <span class="badge amber">Saving...</span>' : '') +
     '</h2>' +
     '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
   if (isDialerViewer() || data.viewOnly) {
@@ -2592,12 +2602,99 @@ function telecallerTickerDashHtml() {
    Live update sirf full screen khula ho tab: har 60 second mein ek
    dialerReport request (wahi report endpoint, koi lead claim nahi).
    Band karte hi timer ruk jata hai — limit par bojh nahi. */
-var tkFs = { rows: [], label: '', timer: null, clock: null, updatedAt: null, wantFs: false };
+var tkFs = { rows: [], label: '', timer: null, clock: null, updatedAt: null, wantFs: false, list: null };
 function telecallerFsRows() {
   var d = dialerState();
   if (d.reportData && d.reportData.report && d.reportData.report.length) return d.reportData.report;
   if (d.data && d.data.report) return d.data.report;
   return [];
+}
+
+/* Full screen board par number click = usi result ki list
+   (naam, number, telecaller, samay). List sirf click par
+   load hoti hai, filter server par lagta hai — auto-refresh
+   par koi extra bojh nahi. */
+var TK_FS_KINDS = {
+  calls: { title: 'Total Calls', results: null },
+  talked: { title: 'Talked', results: ['Interested', 'Not Interested', 'Callback'] },
+  interested: { title: 'Interested', results: ['Interested'] },
+  notInterested: { title: 'Not Interested', results: ['Not Interested'] },
+  callback: { title: 'Callback', results: ['Callback'] }
+};
+async function telecallerFsShowList(kind, staffId) {
+  var k = TK_FS_KINDS[kind];
+  if (!k) return;
+  var staffName = '';
+  if (staffId) {
+    var found = (tkFs.rows || []).filter(function (r) { return r.id === staffId; })[0];
+    if (found) staffName = found.name;
+  }
+  tkFs.list = { title: k.title + (staffName ? ' — ' + staffName : ''),
+    rows: null, error: '' };
+  telecallerFsPaint();
+  try {
+    var range = dialerReportRange();
+    var payload = { type: 'dialerReport', sessionToken: state.sessionToken,
+      preset: range.preset, all: !!range.all, from: range.from, to: range.to,
+      detail: true, detailLimit: 500 };
+    if (k.results) payload.detailResults = k.results;
+    if (staffId) payload.detailStaffId = staffId;
+    var out = await postJson(payload);
+    if (out && out.ok) {
+      tkFs.list.rows = out.detail || [];
+      tkFs.list.truncated = !!out.detailTruncated;
+    } else {
+      tkFs.list.error = 'List load nahi hui. Dobara click karein.';
+    }
+  } catch (e) {
+    tkFs.list.error = 'Network problem — list load nahi hui.';
+  }
+  telecallerFsPaint();
+}
+function telecallerFsCloseList() {
+  tkFs.list = null;
+  telecallerFsPaint();
+}
+function telecallerFsPaint() {
+  var el = document.getElementById('tk-fs');
+  if (el && el.classList.contains('open')) {
+    el.innerHTML = telecallerFsRender(tkFs.rows, tkFs.label);
+    telecallerFsClock();
+  }
+}
+function telecallerFsListHtml() {
+  var list = tkFs.list;
+  if (!list) return '';
+  var body;
+  if (list.error) {
+    body = '<p style="color:#ff9d8a;font-weight:700">' + esc(list.error) + '</p>';
+  } else if (!list.rows) {
+    body = '<p style="color:#d8bfae;font-weight:700">List load ho rahi hai...</p>';
+  } else if (!list.rows.length) {
+    body = '<p style="color:#d8bfae;font-weight:700">Is samay mein koi lead nahi hai.</p>';
+  } else {
+    body = '<table><tr><th>Naam</th><th>Number</th><th>Telecaller</th>' +
+      '<th>Result</th><th>Samay</th><th>Note</th></tr>' +
+      list.rows.map(function (r) {
+        return '<tr><td><b>' + esc(r.name || 'Customer') + '</b>' +
+          (r.category ? '<br><span style="color:#b99c8a">' + esc(r.category) +
+            (r.city ? ' • ' + esc(r.city) : '') + '</span>' : '') + '</td>' +
+          '<td><a href="tel:+91' + esc(r.mobile) + '">' + esc(r.mobile) + '</a></td>' +
+          '<td>' + esc(r.staffName || '') + '</td>' +
+          '<td>' + esc(r.result) + '</td>' +
+          '<td>' + esc(new Date(r.at).toLocaleString('en-IN',
+            { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</td>' +
+          '<td>' + esc(r.note || '') + '</td></tr>';
+      }).join('') + '</table>' +
+      (list.truncated
+        ? '<p style="color:#ffb25e;font-weight:700">Sirf taaza 500 dikh rahe hain.</p>' : '');
+  }
+  return '<div class="tk-fs-list"><div class="row between">' +
+    '<h3>' + esc(list.title) +
+    (list.rows ? ' (' + list.rows.length + ')' : '') + '</h3>' +
+    '<button type="button" class="tk-fs-close" ' +
+    'onclick="telecallerFsCloseList()">✕ List Band Karein</button></div>' +
+    body + '</div>';
 }
 function telecallerFsRender(rows, label) {
   var sorted = rows.slice().sort(function (a, b) { return (b.calls || 0) - (a.calls || 0); });
@@ -2606,9 +2703,11 @@ function telecallerFsRender(rows, label) {
     x.interested += r.interested || 0; x.notInterested += r.notInterested || 0;
     x.callback += r.callback || 0; return x;
   }, { calls: 0, talked: 0, interested: 0, notInterested: 0, callback: 0 });
-  function total(n, name, cls) {
-    return '<div class="tk-fs-total"><b' + (cls ? ' class="' + cls + '"' : '') + '>' +
-      n + '</b><span>' + name + '</span></div>';
+  function total(n, name, cls, kind) {
+    return '<div class="tk-fs-total' + (kind ? ' clickable" onclick="telecallerFsShowList(\'' + kind + '\')' : '') +
+      '"><b' + (cls ? ' class="' + cls + '"' : '') + '>' +
+      n + '</b><span>' + name + '</span>' +
+      (kind ? '<small>List dekhne ke liye click karein</small>' : '') + '</div>';
   }
   var cards = sorted.map(function (r, i) {
     var target = Number(r.target) || 0;
@@ -2618,10 +2717,11 @@ function telecallerFsRender(rows, label) {
       '<div class="tk-fs-calls">' + (r.calls || 0) +
       (target ? ' <small>/ ' + target + ' calls target (' + pct + '%)</small>' : ' <small>calls</small>') + '</div>' +
       (target ? '<div class="tk-fs-bar"><i style="width:' + pct + '%"></i></div>' : '') +
-      '<div class="tk-fs-nums"><span>Talked <b>' + (r.talked || 0) + '</b></span>' +
-      '<span>Interested <b class="up">' + (r.interested || 0) + '</b></span>' +
-      '<span>Not Interested <b class="down">' + (r.notInterested || 0) + '</b></span>' +
-      '<span>Callback <b>' + (r.callback || 0) + '</b></span></div></div>';
+      '<div class="tk-fs-nums">' +
+      '<span class="clickable" onclick="telecallerFsShowList(\'talked\',\'' + esc(r.id) + '\')">Talked <b>' + (r.talked || 0) + '</b></span>' +
+      '<span class="clickable" onclick="telecallerFsShowList(\'interested\',\'' + esc(r.id) + '\')">Interested <b class="up">' + (r.interested || 0) + '</b></span>' +
+      '<span class="clickable" onclick="telecallerFsShowList(\'notInterested\',\'' + esc(r.id) + '\')">Not Interested <b class="down">' + (r.notInterested || 0) + '</b></span>' +
+      '<span class="clickable" onclick="telecallerFsShowList(\'callback\',\'' + esc(r.id) + '\')">Callback <b>' + (r.callback || 0) + '</b></span></div></div>';
   }).join('');
   var upd = tkFs.updatedAt ? tkFs.updatedAt.toLocaleTimeString('en-IN',
     { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
@@ -2629,9 +2729,12 @@ function telecallerFsRender(rows, label) {
     '<div class="tk-fs-sub">' + esc(label) + ' • Live</div></div>' +
     '<div class="tk-fs-clock" id="tk-fs-clock"></div>' +
     '<button type="button" class="tk-fs-close" onclick="telecallerFullscreenClose()">✕ Band Karein</button></div>' +
-    '<div class="tk-fs-totals">' + total(t.calls, 'Total Calls') + total(t.talked, 'Talked') +
-    total(t.interested, 'Interested', 'up') + total(t.notInterested, 'Not Interested', 'down') +
-    total(t.callback, 'Callback') + '</div>' +
+    '<div class="tk-fs-totals">' + total(t.calls, 'Total Calls', '', 'calls') +
+    total(t.talked, 'Talked', '', 'talked') +
+    total(t.interested, 'Interested', 'up', 'interested') +
+    total(t.notInterested, 'Not Interested', 'down', 'notInterested') +
+    total(t.callback, 'Callback', '', 'callback') + '</div>' +
+    telecallerFsListHtml() +
     dialerTickerHtml(rows, label, true) +
     '<div class="tk-fs-grid">' + cards + '</div>' +
     '<div class="tk-fs-foot"><span><span class="tk-live-dot">●</span> Live — har 60 second mein apne aap update</span>' +
@@ -2658,7 +2761,7 @@ async function telecallerFsRefresh() {
       if (range.preset === 'today' && d.data) d.data.report = out.report;
       if (d.reportData) d.reportData = out;
       var el = document.getElementById('tk-fs');
-      if (el && el.classList.contains('open')) {
+      if (el && el.classList.contains('open') && !tkFs.list) {
         el.innerHTML = telecallerFsRender(tkFs.rows, tkFs.label);
         telecallerFsClock();
       }
@@ -2672,6 +2775,7 @@ function telecallerFullscreenOpen() {
     return;
   }
   tkFs.rows = rows;
+  tkFs.list = null;
   tkFs.label = 'Telecaller — ' + dialerReportRange().label;
   tkFs.updatedAt = new Date();
   var el = document.getElementById('tk-fs');
@@ -2932,6 +3036,9 @@ async function dialerReportDownload() {
   } catch (e) { toast('Network problem — report download failed.'); }
 }
 function dialerChangeQueue() {
+  if (dialerState().saving) {
+    toast('Previous result is still saving, one moment.'); return;
+  }
   if (isDialerViewer()) { dialerLoad(); return; }
   var d = dialerState();
   d.loadError = '';
@@ -2988,13 +3095,18 @@ async function dialerSaveResult(result) {
     return;
   }
   var d = dialerState();
+  if (d.saving) {
+    toast('Previous result is still saving, one moment.');
+    return;
+  }
   if (!d.data || !d.data.current || d.loading) return;
   dialerRestoreCallTimer(d.data.current.id);
   if (!d.callStartedAt && !confirm(
       'Call Now was not tapped for this lead, so talk time will show 0. ' +
       'Save the result anyway?')) return;
+  var doneLead = d.data.current;
   var payload = { type: 'dialerResult', sessionToken: state.sessionToken,
-    telecallerId: d.telecallerId, leadId: d.data.current.id, result: result,
+    telecallerId: d.telecallerId, leadId: doneLead.id, result: result,
     category: d.category, includeQueue: true,
     note: val('dialer-note'), product: val('dialer-product'),
     amount: num('dialer-amount'),
@@ -3005,21 +3117,68 @@ async function dialerSaveResult(result) {
     payload.callbackAt = at ? new Date(at).getTime() : 0;
     if (!payload.callbackAt) { toast('Please choose the callback date and time.'); return; }
   }
+  /* Tez fix (2026-12-31): result dabate hi agla lead turant
+     dikhao, save background mein. Server ka jawab aane par
+     asal queue lag jayegi; save fail ho to purani screen
+     wapas aa jayegi aur result dobara dabana hoga. */
+  var snapshot = d.data;
+  var optimistic = Object.assign({}, snapshot);
+  optimistic.upNext = (snapshot.upNext || []).slice(1);
+  optimistic.current = (snapshot.upNext || [])[0] || null;
+  optimistic.progress = Object.assign({}, snapshot.progress || {});
+  optimistic.progress.todayCalls = (optimistic.progress.todayCalls || 0) + 1;
+  if (result === 'Interested') {
+    optimistic.progress.todayInterested =
+      (optimistic.progress.todayInterested || 0) + 1;
+  }
+  optimistic.progress.todayTalkSeconds =
+    (optimistic.progress.todayTalkSeconds || 0) + payload.talkSeconds;
+  optimistic.todayResults = [{
+    result: result, note: payload.note, talkSeconds: payload.talkSeconds,
+    tryNo: 0, at: Date.now(), name: doneLead.name, mobile: doneLead.mobile
+  }].concat(snapshot.todayResults || []);
+  d.data = optimistic;
+  d.showCallback = false;
+  dialerClearCallTimer();
+  d.saving = true;
   d.loading = true;
+  if (state.section === 'dialer') renderSection();
   try {
     var out = await postJson(payload);
+    d.saving = false;
+    d.loading = false;
     if (out && out.ok) {
       toast(result === 'Interested'
         ? 'Lead created in Telecaller department.'
         : 'Saved: ' + result);
-      dialerClearCallTimer();
-      d.loading = false;
-      /* Agla lead usi jawab mein aata hai — dusri load nahi */
       if (out.queue && out.queue.ok) {
-        d.data = out.queue;
-        d.telecallerId = out.queue.telecallerId;
-        d.category = out.queue.category;
+        var q = out.queue;
+        /* Save ke dauraan agle lead par Call Now dab gaya ho to
+           wahi lead current rakho, screen ke neeche se na badle. */
+        var startedId = 0;
+        try {
+          var savedCall = JSON.parse(
+            localStorage.getItem(DIALER_CALL_KEY) || 'null');
+          if (savedCall) startedId = Number(savedCall.leadId) || 0;
+        } catch (e) {}
+        if (startedId && q.current && Number(q.current.id) !== startedId) {
+          var idx = (q.upNext || []).findIndex(function (l) {
+            return Number(l.id) === startedId;
+          });
+          if (idx !== -1) {
+            var started = q.upNext[idx];
+            q.upNext = [q.current].concat(
+              q.upNext.filter(function (l) {
+                return Number(l.id) !== startedId;
+              }));
+            q.current = started;
+          }
+        }
+        d.data = q;
+        d.telecallerId = q.telecallerId;
+        d.category = q.category;
         d.showCallback = false;
+        if (q.current) dialerRestoreCallTimer(q.current.id);
         if (state.section === 'dialer') renderSection();
       } else {
         d.data = null;
@@ -3027,11 +3186,18 @@ async function dialerSaveResult(result) {
       }
       return;
     }
+    d.data = snapshot;
+    if (state.section === 'dialer') renderSection();
     toast(out && out.error === 'daily_write_limit'
       ? dialerErrorText(out) + ' This result was NOT saved.'
-      : 'Could not save. Please try again.');
-  } catch (e) { toast('Network problem — result not saved.'); }
-  d.loading = false;
+      : 'Could not save. Please tap the result again.');
+  } catch (e) {
+    d.saving = false;
+    d.loading = false;
+    d.data = snapshot;
+    if (state.section === 'dialer') renderSection();
+    toast('Network problem — result not saved. Please tap the result again.');
+  }
 }
 async function dialerSkip() {
   if (isDialerViewer()) {
@@ -3039,6 +3205,9 @@ async function dialerSkip() {
     return;
   }
   var d = dialerState();
+  if (d.saving) {
+    toast('Previous result is still saving, one moment.'); return;
+  }
   if (!d.data || !d.data.current) return;
   dialerClearCallTimer();
   try {
