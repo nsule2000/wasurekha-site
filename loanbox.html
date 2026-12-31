@@ -1623,6 +1623,23 @@ setInterval(function () {
   if (ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName || '')) return;
   if (document.hidden) return;
   refreshData(true);
+  /* Auto Dialer ka data portal data se alag hai — MD/Rahul
+     dialer ya dashboard ticker dekh rahe hon to woh bhi har
+     60 second taaza ho, warna report purani atki dikhti hai
+     (31 Dec 5:48 pm wali shikayat). Telecaller ki apni
+     screen result dabate hi update hoti hai, isliye unke
+     liye extra load nahi — limit par bojh kam rahega. */
+  if ((state.section === 'dialer' || state.section === 'dashboard') &&
+      (canDialerAdmin() || isDialerViewer())) {
+    var d = dialerState();
+    if (d.data && !d.loading && !d.saving && !d.reportLoading &&
+        !d.callStartedAt) {
+      dialerLoad();
+      if (d.reportData && d.reportPreset !== 'today') {
+        dialerReportLoad(true);
+      }
+    }
+  }
 }, 60000);
 /* ===== Happy New Year 2027 celebration =====
    Sirf 1 January 2027 (India time) ko login/session khulne par
@@ -2514,6 +2531,7 @@ async function dialerLoad() {
       telecallerId: d.telecallerId });
     if (out && out.ok) {
       d.data = out;
+      d.updatedAt = new Date();
       d.loadError = '';
       d.telecallerId = out.telecallerId;
       d.category = out.category;
@@ -2530,7 +2548,11 @@ async function dialerLoad() {
     toast(d.loadError);
   }
   d.loading = false;
-  if (state.section === 'dialer') renderSection();
+  if (state.section === 'dialer' || state.section === 'dashboard') {
+    var y = window.scrollY || 0;
+    renderSection();
+    window.scrollTo(0, y);
+  }
 }
 function dialerFmtTalk(sec) {
   sec = Number(sec) || 0;
@@ -2559,6 +2581,10 @@ function dialerHtml() {
     (isDialerViewer() ? ' <span class="badge">View Only</span>' : '') +
     (d.saving ? ' <span class="badge amber">Saving...</span>' : '') +
     '</h2>' +
+    '<span class="muted" style="font-size:12px">' +
+    (d.updatedAt ? 'Last update: ' + esc(d.updatedAt.toLocaleTimeString('en-IN',
+      { hour: '2-digit', minute: '2-digit', second: '2-digit' })) + ' · ' : '') +
+    'Auto-refresh every 60 seconds</span>' +
     '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
   if (isDialerViewer() || data.viewOnly) {
     /* Rahul: sirf report/ticker/full screen. Call, result,
@@ -3232,21 +3258,25 @@ function dialerClearHistory() {
   d.historyLoading = false;
   renderSection();
 }
-async function dialerReportLoad() {
+async function dialerReportLoad(silent) {
   var d = dialerState(), range = dialerReportRange();
   if (d.reportPreset === 'today' && !range.all) {
-    d.reportData = null; renderSection(); return;
+    d.reportData = null; if (!silent) renderSection(); return;
   }
-  d.reportLoading = true; renderSection();
+  d.reportLoading = true; if (!silent) renderSection();
   try {
     var out = await postJson({ type: 'dialerReport',
       sessionToken: state.sessionToken, preset: range.preset,
       all: !!range.all, from: range.from, to: range.to });
     if (out && out.ok) d.reportData = out;
-    else toast('Report could not load. Please try again.');
-  } catch (e) { toast('Network problem — report could not load.'); }
+    else if (!silent) toast('Report could not load. Please try again.');
+  } catch (e) { if (!silent) toast('Network problem — report could not load.'); }
   d.reportLoading = false;
-  if (state.section === 'dialer') renderSection();
+  if (state.section === 'dialer') {
+    var y = window.scrollY || 0;
+    renderSection();
+    window.scrollTo(0, y);
+  }
 }
 function dialerReportPreset(key) {
   var d = dialerState();
