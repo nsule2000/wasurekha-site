@@ -916,6 +916,47 @@ function myDaliLeads() {
 }
 function findCase(id) { return state.db.cases.filter(function (c) { return String(c.id) === String(id); })[0]; }
 function findLead(id) { return state.db.leads.filter(function (l) { return String(l.id) === String(id); })[0]; }
+/* Lead ka asal case (2026-12-31 asal bug): purane case-number
+   takraav ke samay kuch lead par dusre customer ke case ka
+   number (caseId) chipak gaya tha — RISHIKA NAGWANI ki lead
+   par RANU VISHWAKARMA ke case WSH-00002 ka number tha, isliye
+   Today's Work mein Rishika ka Open dabane par Ranu ki file
+   khulti thi. Isliye lead-case jodi naam/mobile se milakar
+   hi mano: naam ya mobile mile to wahi case; dono alag hon
+   to woh case is lead ka NAHI hai. Aisi lead ka asal case
+   naam+mobile dono milne par hi jodo, warna Open lead hi
+   kholega — dusre ki file kabhi nahi. */
+function normNameKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function leadMatchesCase(lead, kase) {
+  if (!lead || !kase) return false;
+  var lp = mobile10(lead.phone), cp = mobile10(kase.phone);
+  var ln = normNameKey(lead.name), cn = normNameKey(kase.customerName);
+  if (lp.length === 10 && cp.length === 10 && lp === cp) return true;
+  if (ln && cn && ln === cn) return true;
+  if ((lp.length === 10 && cp.length === 10) || (ln && cn)) return false;
+  return true; /* milan ke liye kuch hai hi nahi — link par bharosa */
+}
+function caseForLead(lead) {
+  if (!lead) return null;
+  var linked = lead.caseId ? state.db.cases.filter(function (c) {
+    return String(c.id) === String(lead.caseId) && !c.deleted;
+  }) : [];
+  for (var i = 0; i < linked.length; i++) {
+    if (leadMatchesCase(lead, linked[i])) return linked[i];
+  }
+  /* Link galat hai (dusre customer ka case): asal case sirf
+     naam + mobile (+ product, ho to) teeno milne par jodo. */
+  var lp = mobile10(lead.phone), ln = normNameKey(lead.name);
+  if (lp.length === 10 && ln) {
+    var exact = state.db.cases.filter(function (c) {
+      return !c.deleted && mobile10(c.phone) === lp &&
+        normNameKey(c.customerName) === ln &&
+        (!lead.product || !c.product || String(c.product) === String(lead.product));
+    });
+    if (exact.length === 1) return exact[0];
+  }
+  return null;
+}
 
 /* ---------------- Save — SAB KUCH GOOGLE SHEET MEIN ----------------
    - Har badlav turant Sheet ko jata hai, sirf badla record.
@@ -1040,20 +1081,28 @@ window.addEventListener('beforeunload', function (e) {
 });
 /* Server naya case number de (takraav par) to screen par bhi
    wahi number kar do — case, uski lead aur queue mein pade
-   badlav, teeno jagah. */
+   badlav, teeno jagah. Lead ka link sirf usi lead ka badlo
+   jiska naam/mobile is case se milta ho: purana number kisi
+   dusre customer ke case ka bhi ho sakta hai, uski lead ka
+   link badalna hi woh galti thi jisse ek ki lead dusre ki
+   file kholne lagi thi. */
 function applyCaseIdMap(idMap) {
   if (!Array.isArray(idMap) || !idMap.length) return;
   idMap.forEach(function (mp) {
+    var remapped = null;
     state.db.cases.forEach(function (c) {
       if (String(c.id) === String(mp.from) && (Number(c.version) || 0) <= 1 &&
-          String(c.createdById || '') === String(state.user && state.user.id)) c.id = mp.to;
+          String(c.createdById || '') === String(state.user && state.user.id)) {
+        c.id = mp.to; remapped = c;
+      }
     });
+    if (!remapped) return;
     state.db.leads.forEach(function (l) {
-      if (String(l.caseId || '') === String(mp.from)) l.caseId = mp.to;
+      if (String(l.caseId || '') === String(mp.from) && leadMatchesCase(l, remapped)) l.caseId = mp.to;
     });
     saveQueue.forEach(function (job) {
       ((job.changed && job.changed.leads) || []).forEach(function (l) {
-        if (String(l.caseId || '') === String(mp.from)) l.caseId = mp.to;
+        if (String(l.caseId || '') === String(mp.from) && leadMatchesCase(l, remapped)) l.caseId = mp.to;
       });
     });
   });
@@ -3537,7 +3586,7 @@ function leadCard(l) {
   return '<div class="lead-card"><div class="row between"><div><b>' + esc(l.name) + '</b> ' +
     '<span class="badge navy">' + esc(dept || 'No department') + '</span> ' +
     '<span class="badge ' + (l.status === 'New' ? 'amber' : '') + '">' + esc(l.status || 'New') + '</span>' +
-    tatBadgeHtml(buildFile(l, l.caseId ? findCase(l.caseId) : null, Date.now()) || { closed: true }) +
+    tatBadgeHtml(buildFile(l, caseForLead(l), Date.now()) || { closed: true }) +
     (l.cibil ? ' <span class="badge ' + (l.cibil >= 750 ? '' : l.cibil >= 650 ? 'amber' : 'red') +
       '">CIBIL ' + esc(l.cibil) + '</span>' : '') +
     '<div class="muted small">' + esc(l.product || '') + ' • ' + esc(l.phone || '') +
@@ -3818,7 +3867,7 @@ function allFiles(nowMs) {
   nowMs = nowMs || Date.now();
   var files = [], usedCases = {};
   visibleLeads().forEach(function (l) {
-    var kase = l.caseId ? findCase(l.caseId) : null;
+    var kase = caseForLead(l); /* galat link par dusre ki file nahi */
     if (kase) usedCases[kase.id] = 1;
     var f = buildFile(l, kase, nowMs);
     if (f) files.push(f);
