@@ -407,6 +407,27 @@ body.login-mode .topbar,body.login-mode #save-status,body.login-mode .bottom-nav
 @media(max-width:560px){.ny-card{padding:34px 20px 26px;border-radius:24px}.ny-eyebrow{font-size:11px;letter-spacing:2px}.ny-message{font-size:15px}.ny-start{width:100%}}
 @media (prefers-reduced-motion:reduce){#new-year-celebration.open,.ny-card,.ny-year{animation:none!important}}
 </style>
+<style>
+/* Poora dashboard full page (2026-12-31 user: sirf pipeline
+   nahi, poora dashboard full page karo). 1180px seema har
+   screen se hati; card/table/filter poori chaudai lete hain.
+   Login, New Year card aur print document pehle jaise
+   centered hi rehte hain. */
+.wrap{max-width:none;width:100%;margin:0}
+#section-root,.card,.grid,.table-wrap,.table-scroll{width:100%}
+@media(min-width:701px){
+  .wrap{padding:14px max(12px,env(safe-area-inset-right)) 48px max(12px,env(safe-area-inset-left))}
+  .grid.cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+  .two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+  .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .modal{max-width:min(920px,96vw)}
+  .dialer-lead{max-width:860px}
+}
+@media(max-width:700px){
+  .wrap{padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right));padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+}
+@media print{.wrap{padding:0}}
+</style>
 </head>
 <body class="login-mode">
 <header class="topbar">
