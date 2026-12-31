@@ -362,7 +362,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-contest-comingsoon-v12'
+  APP_VERSION: '2026-12-31-dsa-contest-v13'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1490,7 +1490,7 @@ function navItems() {
              ['pdd', 'PDD / OTC'], ['dpd', 'DPD / Collection']);
   if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid']);
   items.push(['performance', 'Performance']);
-  if (!isPartner()) items.push(['contest', 'Contest']);
+  items.push(['contest', 'Contest']);
   if (!isPartner()) items.push(['daily', 'Daily Reporting']);
   if (!isPartner()) items.push(['hr', 'HR']);
   if (isAdmin()) items.push(['staff', 'Staff'], ['dsa', 'DSA Partner']);
@@ -2992,8 +2992,25 @@ function contestUi() {
   return state.contest;
 }
 function contestBannerHtml() {
-  if (isPartner()) return '';
   var today = todayIso();
+  if (isPartner()) {
+    if (today < '2027-01-01') {
+      return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
+        'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
+        '<div style="font-size:20px;font-weight:800">Coming Soon — DSA Contest</div>' +
+        '<div style="margin-top:4px">Kal 1 January se 31 March tak: 10 se upar disbursed file par ' +
+        'har file Rs. 500 extra, 20 se upar har file Rs. 1,000 extra — incentive ke alawa!</div>' +
+        '<div style="margin-top:8px;font-weight:700">Apna slab dekhen &#8594;</div></div>';
+    }
+    if (today <= '2027-03-31') {
+      return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
+        'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
+        '<div style="font-size:18px;font-weight:800">DSA Contest — Live</div>' +
+        '<div style="margin-top:4px">10 se upar file: Rs. 500/file extra • 20 se upar: Rs. 1,000/file extra. ' +
+        'Apni files aur extra rakam dekhen.</div></div>';
+    }
+    return '';
+  }
   if (today < '2027-01-01') {
     return '<div class="card" onclick="showSection(\'contest\')" style="cursor:pointer;' +
       'background:linear-gradient(135deg,#701a08,#b81e06);color:#fff;border:none">' +
@@ -3054,6 +3071,93 @@ function contestRulesHtml() {
     'extra leave aur Wall of Fame. Poori team target poora kare to sabki party.</p>' +
     '<p class="muted">Points din mein ek baar gin kar update hote hain.</p></div>';
 }
+
+function dsaContestRulesHtml() {
+  return '<div class="card"><h3 style="margin-top:0">DSA Contest ke niyam</h3>' +
+    '<p><b>Samay:</b> 1 January se 31 March 2027 (poora quarter).</p>' +
+    '<p><b>File matlab disbursed case</b> — jis file ka disbursement is quarter mein hua.</p>' +
+    '<p><b>Slab:</b> Quarter mein <b>10 se upar</b> file (11 ya zyada) ho to ' +
+    '<b>har file par Rs. 500 extra</b>, aur <b>20 se upar</b> file (21 ya zyada) ho to ' +
+    '<b>har file par Rs. 1,000 extra</b> — ye rakam aapke aam incentive ke <b>alawa</b> milegi.</p>' +
+    '<p class="muted">Example: 11 file = Rs. 5,500 extra • 21 file = Rs. 21,000 extra. ' +
+    'Files din mein ek baar gin kar update hoti hain. Final rakam MD ke payout hisaab se pakki hogi.</p></div>';
+}
+function dsaSlabCardsHtml(mine) {
+  var files = Number(mine.files) || 0;
+  function slabCard(title, rate, atFiles, active) {
+    return '<div class="list-item" style="flex:1;min-width:150px;' +
+      (active ? 'border:2px solid #159a12;background:#f2fbf0' : '') + '">' +
+      '<div class="muted small">' + title + '</div>' +
+      '<div style="font-size:22px;font-weight:800">Rs. ' + rate + '<span class="muted small"> / file extra</span></div>' +
+      '<div class="muted small">' + (active ? 'Ye slab chalu hai' :
+        (atFiles - files) + ' file aur chahiye (' + atFiles + ' file par chalu)') + '</div></div>';
+  }
+  return '<div class="row" style="gap:10px;flex-wrap:wrap">' +
+    slabCard('10 se upar file (11+)', '500', 11, files > 10 && files <= 20) +
+    slabCard('20 se upar file (21+)', '1,000', 21, files > 20) + '</div>';
+}
+function renderDsaContest(d) {
+  var mine = (d.dsa && d.dsa.mine) || { files: 0, rate: 0, extra: 0, nextSlab: null };
+  var html = '<h2>DSA Contest — Jan-Mar 2027</h2>';
+  if (d.comingSoon) {
+    html += '<div class="card" style="background:linear-gradient(135deg,#701a08,#b81e06);' +
+      'color:#fff;border:none;text-align:center;padding:28px 16px">' +
+      '<div style="font-size:28px;font-weight:800">Coming Soon — DSA Contest</div>' +
+      '<div style="margin-top:8px;font-size:16px">Kal se contest aa raha hai — ' +
+      '1 January 2027 se 31 March 2027</div>' +
+      '<div style="margin-top:6px">10 se upar file: Rs. 500/file extra • ' +
+      '20 se upar file: Rs. 1,000/file extra</div></div>';
+    html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Aapka slab</h3>' +
+      dsaSlabCardsHtml(mine) + '</div>';
+    return html + dsaContestRulesHtml();
+  }
+  var pct = Math.min(100, Math.round((Number(mine.files) || 0) * 100 / 21));
+  html += '<div class="card"><h3 style="margin-top:0">Meri Files — ' + esc(mine.name || '') + '</h3>' +
+    '<div class="row" style="gap:18px;flex-wrap:wrap">' +
+    '<div><div style="font-size:34px;font-weight:800">' + esc(mine.files) + '</div>' +
+    '<div class="muted small">Disbursed files (quarter)</div></div>' +
+    '<div><div style="font-size:34px;font-weight:800;color:#159a12">Rs. ' +
+    esc(Number(mine.extra || 0).toLocaleString('en-IN')) + '</div>' +
+    '<div class="muted small">Extra bana (incentive ke alawa)' +
+    (mine.rate ? ' • Rs. ' + esc(mine.rate) + '/file' : '') + '</div></div></div>' +
+    '<div style="height:10px;background:#f0e2dc;border-radius:6px;margin-top:12px;overflow:hidden">' +
+    '<div style="height:100%;width:' + pct + '%;background:linear-gradient(90deg,#159a12,#f07d00)"></div></div>' +
+    '<div class="muted small" style="margin-top:6px">' +
+    (mine.nextSlab
+      ? 'Agla slab <b>' + esc(mine.nextSlab.needFiles) + ' file</b> door hai — ' +
+        esc(mine.nextSlab.atFiles) + ' file par har file Rs. ' + esc(mine.nextSlab.rate) + ' extra.'
+      : 'Sabse upar wala slab chalu hai — har file par Rs. 1,000 extra!') +
+    '</div></div>';
+  html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Slab</h3>' +
+    dsaSlabCardsHtml(mine) + '</div>';
+  var myFiles = (d.dsa && d.dsa.myFiles) || [];
+  html += '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Meri disbursed files (' +
+    myFiles.length + ')</h3>' +
+    (myFiles.length ? myFiles.map(function (f, i) {
+      return '<div class="list-item"><b>' + (i + 1) + '. ' + esc(f.customerName || f.id) + '</b>' +
+        '<div class="muted small">' + esc(f.id) + (f.bank ? ' • ' + esc(f.bank) : '') +
+        ' • Disbursed ' + esc(f.date) + '</div></div>';
+    }).join('') : '<div class="empty">Abhi is quarter mein koi disbursed file nahi hai. ' +
+      '11 file par Rs. 500/file extra shuru hoga!</div>') + '</div>';
+  return html + dsaContestRulesHtml();
+}
+function dsaAdminHtml(d) {
+  if (!isAdmin() || !d.dsa || !d.dsa.members) return '';
+  var rows = d.dsa.members.map(function (m, i) {
+    return '<div class="list-item"><div class="row between"><div><b>#' + (i + 1) + ' ' +
+      esc(m.name) + '</b> <span class="badge">' + esc(m.code) + '</span>' +
+      '<div class="muted small">' + esc(m.files) + ' disbursed file' +
+      (m.rate ? ' • Rs. ' + esc(m.rate) + '/file' : '') +
+      (m.nextSlab ? ' • agla slab ' + esc(m.nextSlab.needFiles) + ' file door' : ' • top slab') +
+      '</div></div><div style="text-align:right"><b>Rs. ' +
+      esc(Number(m.extra || 0).toLocaleString('en-IN')) + '</b>' +
+      '<div class="muted small">extra</div></div></div></div>';
+  }).join('');
+  return '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">DSA Contest (MD only) — ' +
+    '10+ file Rs. 500/file, 20+ file Rs. 1,000/file extra</h3>' +
+    (rows || '<div class="empty">Koi DSA nahi hai.</div>') + '</div>';
+}
+
 function renderContest() {
   var c = contestUi();
   if (!c.data && !c.loading && !c.error) loadContest(false);
@@ -3064,6 +3168,7 @@ function renderContest() {
       '<br><br><button class="btn" onclick="loadContest(true)">Try Again</button></div>';
   }
   var d = c.data || {};
+  if (isPartner()) return renderDsaContest(d);
   if (d.comingSoon) {
     html += '<div class="card" style="background:linear-gradient(135deg,#701a08,#b81e06);' +
       'color:#fff;border:none;text-align:center;padding:28px 16px">' +
@@ -3079,7 +3184,7 @@ function renderContest() {
             '<div class="muted small">Mahine ka target: ' + esc(m.target) + ' points</div></div>';
         }).join('') + '</div>';
     }).join('');
-    return html + contestRulesHtml();
+    return html + dsaAdminHtml(d) + contestRulesHtml();
   }
   var group = c.group || d.myGroup || 'Operations';
   html += '<div class="subtabs">' +
@@ -3136,7 +3241,7 @@ function renderContest() {
       esc(me.name) + ' (' + esc(me.points) + ' points, ' + esc(me.targetPct) + '% target)</h3>' +
       (rows || '<div class="empty">Abhi points nahi bane hain. Kaam shuru karen!</div>') + '</div>';
   }
-  return html + contestRulesHtml();
+  return html + dsaAdminHtml(d) + contestRulesHtml();
 }
 function renderDashboard() {
   var ym = state.dashMonth || todayIso().slice(0, 7);
