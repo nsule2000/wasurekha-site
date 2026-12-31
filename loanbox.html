@@ -457,7 +457,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-dialer-compact-v20'
+  APP_VERSION: '2026-12-31-cases-visible-v24'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -505,7 +505,14 @@ function leadDept(lead) {
   var raw = String(lead.dept || '');
   return emailMap.hasOwnProperty(raw) ? emailMap[raw] : '';
 }
-function caseDept(c) { return c ? normalizeDept(c.dept) : ''; }
+function caseDept(c) {
+  if (!c) return '';
+  /* Department khaali/galti se alag likha ho to product se
+     department banta hai, lead ki tarah (2026-12-31 Tejas:
+     dashboard par case, Cases mein 0). Saaf department
+     likha ho to wahi rehta hai. */
+  return normalizeDept(c.dept) || productDept(c.product);
+}
 /* Used Car Loan files are handled by two people (user,
    2026-12-31): Diksha Agre (Used Car Loan) and Jitendra
    Gaykwad (Sales). Both must see every Used Car file —
@@ -520,7 +527,7 @@ function hasUsedCarAccess(u) {
 function staffCanSeeDept(dept, u) {
   u = u || state.user;
   if (!u) return false;
-  if (dept && dept === u.dept) return true;
+  if (dept && normalizeDept(dept) === normalizeDept(u.dept)) return true;
   return dept === 'Used Car Loan' && hasUsedCarAccess(u);
 }
 function canonicalStage(s) {
@@ -750,7 +757,7 @@ var state = {
   caseView: 'pipeline', leadView: 'all', dashMonth: '', lastActivity: Date.now(), idleWarned: false,
   navStack: [],
   filters: { leadQ: '', leadStatus: 'All', leadDept: 'All', caseQ: '', caseProduct: 'All', caseBank: 'All', caseDept: 'All', caseStages: null,
-             caseStaff: 'All', caseStage: 'All', caseFrom: '', caseTo: '', dashDept: 'All',
+             caseStaff: 'All', caseStage: 'All', caseFrom: '', caseTo: '', caseSpecial: '', caseSpecialMonth: '', dashDept: 'All',
              loginFrom: '', loginTo: '', reportMonth: '', perfMonth: '', invoiceMonth: '' }
 };
 function $(id) { return document.getElementById(id); }
@@ -994,7 +1001,10 @@ function caseForLead(lead) {
     if (leadMatchesCase(lead, linked[i])) return linked[i];
   }
   /* Link galat hai (dusre customer ka case): asal case sirf
-     naam + mobile (+ product, ho to) teeno milne par jodo. */
+     naam + mobile (+ product, ho to) teeno milne par jodo.
+     Ek se zyada milen (purana duplicate) to sabse taaza wala
+     lo — warna ASHISH BHUMBAR jaisi rejected file lead se
+     judti hi nahi thi aur task/popup mein dikhti rehti thi. */
   var lp = mobile10(lead.phone), ln = normNameKey(lead.name);
   if (lp.length === 10 && ln) {
     var exact = state.db.cases.filter(function (c) {
@@ -1002,7 +1012,18 @@ function caseForLead(lead) {
         normNameKey(c.customerName) === ln &&
         (!lead.product || !c.product || String(c.product) === String(lead.product));
     });
-    if (exact.length === 1) return exact[0];
+    if (!exact.length) {
+      exact = state.db.cases.filter(function (c) {
+        return !c.deleted && mobile10(c.phone) === lp &&
+          normNameKey(c.customerName) === ln;
+      });
+    }
+    if (exact.length) {
+      exact.sort(function (a, b) {
+        return String(b.updatedAt || b.date || '').localeCompare(String(a.updatedAt || a.date || ''));
+      });
+      return exact[0];
+    }
   }
   return null;
 }
@@ -1695,7 +1716,14 @@ function goBack() {
   if (prev === state.section) prev = 'dashboard';
   showSection(prev, true);
 }
-function showSection(name, fromBack) {
+function showSection(name, fromBack, keepCaseFilters) {
+  /* Cases menu se khule to purana atka filter saaf — warna
+     dashboard par case dikhte hain aur Cases sab 0
+     (2026-12-31 Tejas). Dashboard card click keepCaseFilters
+     ke saath aata hai, uska filter rehta hai. Back se aane
+     par bhi filter waisa hi rehta hai. */
+  if (name === 'cases' && !fromBack && !keepCaseFilters &&
+      typeof dashResetCaseFilters === 'function') dashResetCaseFilters();
   if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(name) !== -1) name = 'dashboard';
   if (!fromBack && state.user && name !== state.section) {
     state.navStack.push(state.section);
@@ -2132,6 +2160,7 @@ function dashResetCaseFilters() {
   var f = state.filters;
   f.caseQ = ''; f.caseProduct = 'All'; f.caseBank = 'All'; f.caseStaff = 'All';
   f.caseStage = 'All'; f.caseStages = null; f.caseDept = 'All'; f.caseFrom = ''; f.caseTo = '';
+  f.caseSpecial = ''; f.caseSpecialMonth = '';
 }
 function dashGoCases(stage, month) {
   dashResetCaseFilters();
@@ -2143,7 +2172,37 @@ function dashGoCases(stage, month) {
     state.filters.caseTo = month + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0');
   }
   state.caseView = 'pipeline';
-  showSection('cases');
+  showSection('cases', false, true);
+}
+/* Dashboard Sanctioned/Disbursed card click (2026-12-31
+   user: "Sanctioned par click karne ke baad woh cases
+   Cases mein nahi dikhte, wahi 6 case filter hokar
+   dikhne chahiye"). Card mahine mein sanction hue case
+   ginta hai (stage chahe Sanction ho, aage Disbursement
+   ho ya Rejected), isliye click par stage filter nahi,
+   wahi mahine-wala sanction filter lagta hai — card par
+   jitne, click par utne hi case. Pipeline ka Sanction
+   column abhi Sanction stage par khade case dikhata hai,
+   woh alag ginati hai. */
+function sanctionedInMonth(c, ym) {
+  return !c.draft && inMonth((c.sanction && c.sanction.date) || '', ym) &&
+    sanctionAmount(c) > 0;
+}
+function disbursedInMonth(c, ym) {
+  return !c.draft && inMonth(disbDate(c), ym) && disbAmount(c) > 0;
+}
+function dashGoSpecial(kind, month, dept) {
+  dashResetCaseFilters();
+  state.filters.caseSpecial = kind;
+  state.filters.caseSpecialMonth = month || '';
+  if (dept && dept !== 'All') state.filters.caseDept = dept;
+  state.caseView = 'pipeline';
+  showSection('cases', false, true);
+}
+function clearCaseFilters() { dashResetCaseFilters(); renderSection(); }
+function clearCaseSpecial() {
+  state.filters.caseSpecial = ''; state.filters.caseSpecialMonth = '';
+  renderSection();
 }
 function dashGo(section) {
   if (section === 'payout' && !isAdmin()) { showSection('dashboard'); return; }
@@ -2159,7 +2218,7 @@ function dashBar(kind, value) {
     if (st) state.filters.caseStaff = String(st.id);
   }
   state.caseView = 'pipeline';
-  showSection('cases');
+  showSection('cases', false, true);
 }
 function barRows(obj, kind) {
   var keys = Object.keys(obj).sort(function (a, b) { return obj[b] - obj[a]; });
@@ -3297,10 +3356,17 @@ function dashboardStats(ym, deptFilter) {
     return !deptFilter || deptFilter === 'All' || leadDept(l) === deptFilter;
   });
   var monthCases = cases.filter(function (c) { return inMonth(caseDate(c), ym); });
-  var disbursed = cases.filter(function (c) { return inMonth(disbDate(c), ym) && disbAmount(c) > 0; });
-  var sanctioned = cases.filter(function (c) {
-    return inMonth((c.sanction && c.sanction.date) || '', ym) && sanctionAmount(c) > 0;
-  });
+  /* Sanctioned/Disbursed card = is mahine mein sanction/
+     disbursement hue case (2026-12-31: dashboard 6,
+     pipeline Sanction column 4 — pipeline abhi Sanction
+     stage par khade case hai, card mahine ki kul sanction
+     hai, isliye ginati alag hai aur label mein "this
+     month" saaf likha hai). Click par wahi card wale
+     case filter hokar dikhte hain (dashGoSpecial), stage
+     filter nahi lagta. Draft dono jagah nahi gina jata. */
+  var liveCases = cases.filter(function (c) { return !c.draft; });
+  var sanctioned = cases.filter(function (c) { return sanctionedInMonth(c, ym); });
+  var disbursed = cases.filter(function (c) { return disbursedInMonth(c, ym); });
   var byBank = {}, byStaff = {}, byDept = {}, byProduct = {};
   monthCases.forEach(function (c) {
     byBank[c.bank || 'Bank not selected'] = (byBank[c.bank || 'Bank not selected'] || 0) + 1;
@@ -3337,7 +3403,7 @@ function dashboardStats(ym, deptFilter) {
     followToday: leads.filter(function (l) { return l.followUpDate === today; }).length +
                  cases.filter(function (c) { return c.followUpDate === today; }).length,
     pipeline: STAGES.map(function (s) {
-      return cases.filter(function (c) { return canonicalStage(c.stage) === s; }).length;
+      return liveCases.filter(function (c) { return canonicalStage(c.stage) === s; }).length;
     }),
     byBank: byBank, byStaff: byStaff, byDept: byDept, byProduct: byProduct,
     pddPending: pddPending, pddOverdue: pddOverdue, otcPending: otcPending,
@@ -3646,8 +3712,8 @@ function renderDashboard() {
   html += '<div class="grid cards">' +
     statCard(s.totalCases, 'Total cases this month', 'navy', goCases('All', 'Open all cases this month')) +
     statCard(s.inProcess, 'In-Process case', 'saffron', goCases('InProcess', 'Open in-process cases')) +
-    statCard(s.sanctionedCount, 'Sanctioned (' + fmtRsShort(s.sanctionedAmt) + ')', '', { onclick: "dashGoCases('Sanction')", title: 'Open sanctioned cases' }) +
-    statCard(s.disbursedCount, 'Disbursed (' + fmtRsShort(s.disbursedAmt) + ')', '', { onclick: "dashGoCases('Disbursement')", title: 'Open disbursed cases' }) +
+    statCard(s.sanctionedCount, 'Sanctioned this month (' + fmtRsShort(s.sanctionedAmt) + ')', '', { onclick: "dashGoSpecial('sanctioned','" + ym + "','" + escJs(deptFilter) + "')", title: 'Open cases sanctioned this month' }) +
+    statCard(s.disbursedCount, 'Disbursed this month (' + fmtRsShort(s.disbursedAmt) + ')', '', { onclick: "dashGoSpecial('disbursed','" + ym + "','" + escJs(deptFilter) + "')", title: 'Open cases disbursed this month' }) +
     statCard(s.rejected, 'Rejected', 'maroon', goCases('Rejected', 'Open rejected cases')) +
     statCard(s.newLeads, 'New leads this month', 'navy', goSec('leads', 'Open leads')) +
     statCard(s.followToday, 'Today’s follow-ups', 'saffron', goSec('reminder', "Open today's work")) +
@@ -3688,13 +3754,22 @@ function reminderItems() {
   var today = todayIso();
   var items = [];
   visibleLeads().forEach(function (l) {
-    if (l.followUpDate && l.followUpDate <= today && ['Case Bana', 'Not Interested'].indexOf(l.status) === -1) {
+    /* Rejected/disbursed case wali lead ka follow-up task mein
+       nahi aayega (ASHISH BHUMBAR bug, 2026-12-31). */
+    var lk = caseForLead(l);
+    var leadClosed = lk && (canonicalStage(lk.stage) === 'Rejected' ||
+      canonicalStage(lk.stage) === 'Payout' || isActuallyDisbursed(lk));
+    if (!leadClosed && l.followUpDate && l.followUpDate <= today &&
+        ['Case Bana', 'Not Interested', 'Rejected'].indexOf(l.status) === -1) {
       items.push({ kind: 'Lead Follow-up', title: l.name, sub: (l.product || '') + ' • ' + leadDept(l),
         date: l.followUpDate, phone: l.phone, overdue: l.followUpDate < today, leadId: l.id });
     }
   });
   visibleCases().forEach(function (c) {
-    if (c.followUpDate && c.followUpDate <= today && canonicalStage(c.stage) !== 'Rejected') {
+    /* Rejected case ka koi bhi task nahi — follow-up, PDD,
+       DPD, bank query, payout sab band. */
+    if (canonicalStage(c.stage) === 'Rejected') return;
+    if (c.followUpDate && c.followUpDate <= today) {
       items.push({ kind: 'Case Follow-up', title: c.customerName, sub: c.id + ' • ' + displayStage(c.stage),
         date: c.followUpDate, phone: c.phone, overdue: c.followUpDate < today, caseId: c.id });
     }
@@ -4019,7 +4094,7 @@ function buildFile(lead, kase, nowMs) {
   var stage = kase ? canonicalStage(kase.stage) : '';
   var disbursed = kase && (stage === 'Disbursement' || stage === 'Payout' || isActuallyDisbursed(kase));
   var closed = disbursed || stage === 'Rejected' ||
-    (lead && lead.status === 'Not Interested');
+    (lead && (lead.status === 'Not Interested' || lead.status === 'Rejected'));
   var justifications = (lead && lead.justifications) || (kase && kase.justifications) || [];
   var f = {
     lead: lead || null, kase: kase || null,
@@ -4396,6 +4471,8 @@ function filteredCases() {
     if (f.caseStage !== 'All' && canonicalStage(c.stage) !== f.caseStage) return false;
     if (f.caseStages && f.caseStages.indexOf(canonicalStage(c.stage)) === -1) return false;
     if (f.caseDept && f.caseDept !== 'All' && caseDept(c) !== f.caseDept) return false;
+    if (f.caseSpecial === 'sanctioned' && !sanctionedInMonth(c, f.caseSpecialMonth)) return false;
+    if (f.caseSpecial === 'disbursed' && !disbursedInMonth(c, f.caseSpecialMonth)) return false;
     if (f.caseFrom && caseDate(c) < f.caseFrom) return false;
     if (f.caseTo && caseDate(c) > f.caseTo) return false;
     if (f.caseQ) {
@@ -4420,10 +4497,13 @@ function caseFiltersHtml() {
       state.db.staff.map(function (s) {
         return '<option value="' + esc(s.id) + '"' + (f.caseStaff === String(s.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>';
       }).join('') + '</select></div>' +
-    '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;state.filters.caseStages=null;renderSection()">' +
+    '<div><label>Stage</label><select onchange="state.filters.caseStage=this.value;state.filters.caseStages=null;state.filters.caseSpecial=\'\';state.filters.caseSpecialMonth=\'\';renderSection()">' +
       ['All'].concat(visibleAllStages()).map(function (s) { return '<option' + (f.caseStage === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
-    '<div><label>From date</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;renderSection()"></div>' +
-    '<div><label>To date</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;renderSection()"></div>' +
+    '<div><label>Department</label><select onchange="state.filters.caseDept=this.value;renderSection()">' +
+      ['All'].concat(DEPARTMENTS).map(function (s) { return '<option' + (f.caseDept === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select></div>' +
+    '<div><label>From date</label><input type="date" value="' + esc(f.caseFrom) + '" onchange="state.filters.caseFrom=this.value;state.filters.caseSpecial=\'\';state.filters.caseSpecialMonth=\'\';renderSection()"></div>' +
+    '<div><label>To date</label><input type="date" value="' + esc(f.caseTo) + '" onchange="state.filters.caseTo=this.value;state.filters.caseSpecial=\'\';state.filters.caseSpecialMonth=\'\';renderSection()"></div>' +
+    '<div><label>&nbsp;</label><button class="btn secondary" style="width:100%" onclick="clearCaseFilters()">Clear all filters</button></div>' +
     '</div>';
 }
 function renderCases() {
@@ -4441,6 +4521,13 @@ function renderCases() {
     return html + drafts.map(caseCard).join('');
   }
   list = list.filter(function (c) { return !c.draft; });
+  if (state.filters.caseSpecial) {
+    html += '<div class="note-box" style="margin:10px 0">Showing <b>' + list.length +
+      ' case(s) ' + (state.filters.caseSpecial === 'sanctioned' ? 'sanctioned' : 'disbursed') +
+      ' in ' + esc(state.filters.caseSpecialMonth) + '</b> — dashboard card wale hi case, ' +
+      'stage chahe jo bhi ho. <button class="btn small secondary" onclick="clearCaseSpecial()">' +
+      'Clear filter</button></div>';
+  }
   if (state.caseView === 'status') {
     if (!list.length) return html + '<div class="empty">No cases found.</div>';
     return html + '<div class="card table-scroll"><table><tr><th>Case</th><th>Customer</th><th>Product / Bank</th>' +
@@ -4611,8 +4698,11 @@ async function publishDraft(id) {
 
 /* ---------------- Case Detail (sab hisse ek jagah) ---------------- */
 var caseTab = 'info';
+var _openCaseId = '';
 function openCaseDetail(id, tab) {
   var c = findCase(id); if (!c) return;
+  if (_openCaseId) captureSanctionDraft(_openCaseId);
+  _openCaseId = String(id);
   if (!isAdmin() && tab === 'payout') tab = 'info';
   caseTab = tab || 'info';
   ensureDocuments(c); ensurePdd(c);
@@ -4640,6 +4730,7 @@ function openCaseDetail(id, tab) {
     '<div class="subtabs">' + tabs.map(function (t) {
       return '<button class="' + (caseTab === t[0] ? 'active' : '') + '" onclick="openCaseDetail(\'' + escJs(c.id) + '\',\'' + t[0] + '\')">' + t[1] + '</button>';
     }).join('') + '</div>' + body);
+  if (caseTab === 'sanction') { restoreSanctionDraft(c.id); bindSanctionEmiLive(); }
   if (caseTab === 'payout') {
     ['po-disb', 'po-pct', 'po-tds'].forEach(function (fid) {
       var el = $(fid); if (el) el.addEventListener('input', payoutCalcText);
@@ -4841,6 +4932,65 @@ function sanctionLetterHtml(c) {
     '<div class="muted small">Photo phone se seedhi chalegi, system khud chhoti ' +
     'karke save karega. PDF 900 KB se chhoti ho.</div></div>';
 }
+/* Sanction form ka bhara hua draft (MAYUR PALASKAR bug,
+   2026-12-31): rakam bhar kar sanction letter upload karte
+   hi screen dobara banti thi aur bhari rakam/ROI/date ud
+   jata tha; phir Save dabane par Rs. 0 save hota tha —
+   "update karne ke baad bhi change nahi ho raha". Isliye
+   letter upload / tab badalne se pehle form yaad rakho aur
+   screen dobara banne par wapas bhar do. */
+var _sanctionDraft = null;
+var SANCTION_FIELDS = ['sn-amount', 'sn-date', 'sn-roi', 'sn-tenure', 'sn-emi', 'sn-fee', 'sn-terms'];
+function captureSanctionDraft(caseId) {
+  if (!$('sn-amount')) return;
+  var values = {};
+  SANCTION_FIELDS.forEach(function (f) { values[f] = val(f); });
+  var anyValue = SANCTION_FIELDS.some(function (f) { return values[f] !== ''; });
+  if (!anyValue && _sanctionDraft && _sanctionDraft.caseId === String(caseId || '')) return;
+  _sanctionDraft = { caseId: String(caseId || ''), values: values };
+}
+function restoreSanctionDraft(caseId) {
+  if (!_sanctionDraft || _sanctionDraft.caseId !== String(caseId || '')) return;
+  if (!$('sn-amount')) return;
+  SANCTION_FIELDS.forEach(function (f) {
+    var el = $(f);
+    if (el && _sanctionDraft.values[f] !== '') el.value = _sanctionDraft.values[f];
+  });
+}
+/* EMI bharte hi screen par (2026-12-31 user): Amount, ROI
+   ya Tenure badalte hi EMI khud calculate hokar EMI wale
+   khaane mein aur neeche wali patti mein dikhta hai, Save
+   ka intezaar nahi. EMI haath se badlo to wohi rehta hai,
+   jab tak Amount/ROI/Tenure dobara na badle. */
+function sanctionEmiLive(overwrite) {
+  var amount = num('sn-amount'), roi = num('sn-roi'), tenure = num('sn-tenure');
+  var emi = emiCalc(amount, roi, tenure);
+  var emiEl = $('sn-emi'), box = $('sn-emi-live');
+  if (emiEl && emi > 0 && (overwrite || !num('sn-emi'))) emiEl.value = emi;
+  if (box) {
+    box.innerHTML = emi > 0
+      ? 'EMI auto-calculated: <b>' + fmtRs(emi) + ' / month</b>' +
+        ' (Amount ' + fmtRs(amount) + ' • ROI ' + esc(roi) + '% • ' +
+        esc(tenure) + ' months)'
+      : 'Amount, ROI and Tenure bharte hi EMI yahan auto-calculate hokar dikhegi.';
+  }
+  return emi;
+}
+function bindSanctionEmiLive() {
+  ['sn-amount', 'sn-roi', 'sn-tenure'].forEach(function (fid) {
+    var el = $(fid);
+    if (el) el.addEventListener('input', function () { sanctionEmiLive(true); });
+  });
+  var emiEl = $('sn-emi');
+  if (emiEl) emiEl.addEventListener('input', function () {
+    var box = $('sn-emi-live');
+    if (box && num('sn-emi') > 0) {
+      box.innerHTML = 'EMI (manual): <b>' + fmtRs(num('sn-emi')) + ' / month</b>' +
+        ' — Amount, ROI ya Tenure badalte hi auto-calculate ho jayegi.';
+    }
+  });
+  sanctionEmiLive(false);
+}
 function caseSanctionHtml(c) {
   var s = c.sanction || {};
   return '<div class="form-grid">' +
@@ -4848,15 +4998,24 @@ function caseSanctionHtml(c) {
     fld('sn-date', 'Sanction date', s.date || '', 'date') +
     fld('sn-roi', 'Byaaj dar ROI (%)', s.roi || c.roi || '', 'number') +
     fld('sn-tenure', 'Tenure (mahine)', s.tenure || c.tenure || '', 'number') +
-    fld('sn-emi', 'EMI (Rs.) — leave blank to auto-calculate', s.emi || c.emi || '', 'number') +
+    fld('sn-emi', 'EMI (Rs.) — auto-calculated from Amount, ROI and Tenure', s.emi || c.emi || '', 'number') +
     fld('sn-fee', 'Processing fee (Rs.)', s.fee || '', 'number') +
     txt('sn-terms', 'Sanction shartein / note', s.terms || '', true) + '</div>' +
+    '<div id="sn-emi-live" class="note-box" style="margin-top:8px"></div>' +
     sanctionLetterHtml(c) +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveSanction(\'' + escJs(c.id) + '\')">Save</button></div>';
 }
 async function saveSanction(id) {
   var c = findCase(id); if (!c) return;
   var amount = num('sn-amount'), roi = num('sn-roi'), tenure = num('sn-tenure');
+  /* Rakam khaali/0 ho to save mat karo — warna bhari hui
+     rakam Rs. 0 se mit jati thi (MAYUR bug). Letter upload
+     alag button se hota hai, uske liye ye Save zaroori nahi. */
+  if (!(amount > 0)) {
+    toast('Sanction amount bharein, phir Save dabayein. Rakam khaali rakhne se purani detail mit jayegi.');
+    var amtEl = $('sn-amount'); if (amtEl) amtEl.focus();
+    return;
+  }
   var emi = num('sn-emi') || emiCalc(amount, roi, tenure);
   c.sanction = { amount: amount, date: val('sn-date'), roi: roi, tenure: tenure,
                  emi: emi, fee: num('sn-fee'), terms: val('sn-terms') };
@@ -4869,6 +5028,7 @@ async function saveSanction(id) {
     caseHistory(c, 'Sanction', 'Sanction ' + fmtRs(amount) + ' • EMI ' + fmtRs(emi));
   }
   await saveCase(c, 'Sanction detail', c.id + ' • ' + fmtRs(amount));
+  _sanctionDraft = null; /* save ho gaya, draft ki zaroorat nahi */
   openCaseDetail(id, 'sanction');
   toast(amount > 0 && !sanctionStageMoved && stageIndex(c.stage) < stageIndex('Sanction')
     ? (letterGate && canMoveStage(c.stage, 'Sanction')
