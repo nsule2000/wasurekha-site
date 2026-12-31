@@ -138,6 +138,52 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(11,122,85,.25)}
 .btn:active,.nav button:active{transform:scale(.96)}
 .modal-bg.open .modal{animation:lbPop .22s ease both}
+
+/* Lead pending popup + TAT (sample 2026-12-31) */
+.pend-head{border-radius:14px;padding:13px 15px;margin:0 0 12px;color:#fff;
+ background:linear-gradient(120deg,#701a08,#b81e06 60%,#f07d00)}
+.pend-head.red{background:linear-gradient(120deg,#7a0d02,#c21807 60%,#e33)}
+.pend-head h3{margin:0 0 3px;font-size:19px;color:#fff}
+.pend-head p{margin:0;font-size:13px;opacity:.96;color:#fff}
+.pend-row{border:1.5px solid #f0d9a8;border-left:6px solid #f07d00;border-radius:14px;
+ padding:12px;margin:0 0 12px;background:#fffdf7}
+.pend-row.red{border-color:#f3b8b8;border-left-color:#c21807;background:#fff7f7}
+.pend-row.done{border-color:#bfe3d4;border-left-color:#159a12;background:#f4fbf4}
+.pend-name{font-size:16.5px;font-weight:900;color:#241016}
+.pend-reasons{margin:6px 0 0;font-size:13px;font-weight:800;color:#b81e06}
+.pend-row.red .pend-reasons{color:#c21807}
+.pend-chips{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 7px}
+.pend-chip{border:1.5px solid #e5d5c8;background:#fff;border-radius:999px;padding:6px 11px;
+ font-size:12.5px;font-weight:800;color:#701a08;cursor:pointer}
+.pend-chip.on{background:#159a12;border-color:#159a12;color:#fff}
+.pend-row textarea{width:100%;box-sizing:border-box;border:1.5px solid #e5d5c8;border-radius:10px;
+ padding:9px 11px;font:inherit;font-size:14px;min-height:42px;background:#fff}
+.pend-last{font-size:12.5px;color:#7a5410;background:#fff8e6;border:1px solid #f0d9a8;
+ border-radius:9px;padding:7px 10px;margin:8px 0 0}
+.day-strip{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0 2px}
+.day-box{min-width:52px;flex:1 1 52px;max-width:104px;border:1.5px solid #e5d5c8;border-radius:10px;
+ padding:5px 6px;background:#fff;text-align:center}
+.day-box b{display:block;font-size:11px;color:#7a5a4a;letter-spacing:.3px}
+.day-box span{display:block;font-size:11.5px;font-weight:800;line-height:1.25;margin-top:2px;color:#241016}
+.day-box.ok{border-color:#9fd8a8;background:#eef9ee}
+.day-box.ok span{color:#0f6b0d}
+.day-box.miss{border-color:#f3b8b8;background:#fdecec}
+.day-box.miss span{color:#c21807}
+.day-box.today{border-color:#f07d00;background:#fff4e0;box-shadow:0 0 0 2px #f07d0033}
+.day-box.plan{border-style:dashed;color:#7a5a4a}
+.day-box.plan span{color:#7a5a4a;font-weight:700}
+.tat-bar{height:9px;background:#f3e7da;border-radius:999px;overflow:hidden;margin:8px 0 3px}
+.tat-bar i{display:block;height:100%;background:linear-gradient(90deg,#159a12,#7ac70c)}
+.tat-bar i.amber{background:linear-gradient(90deg,#f5b301,#f07d00)}
+.tat-bar i.red{background:linear-gradient(90deg,#e33,#c21807)}
+.pend-md-row{border:1px solid var(--line);border-left:6px solid #159a12;border-radius:12px;
+ padding:10px 12px;margin:0 0 9px;background:#fff}
+.pend-md-row.amber{border-left-color:#f07d00}
+.pend-md-row.red{border-left-color:#c21807;background:#fff7f7}
+.pend-strip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:14px;
+ padding:12px 14px;margin:0 0 12px;background:#fff8e6;border:1.5px solid #f0d9a8;font-weight:800}
+.pend-strip.red{background:#fdecec;border-color:#f3b8b8}
+
 .toast{animation:lbFadeUp .25s ease both}
 .icon-btn{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;padding:0;flex:0 0 auto}
 .icon-btn svg{width:19px;height:19px;fill:currentColor;pointer-events:none}
@@ -362,7 +408,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-dsa-slab-v14'
+  APP_VERSION: '2026-12-31-pending-english-v15'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -411,6 +457,23 @@ function leadDept(lead) {
   return emailMap.hasOwnProperty(raw) ? emailMap[raw] : '';
 }
 function caseDept(c) { return c ? normalizeDept(c.dept) : ''; }
+/* Used Car Loan files are handled by two people (user,
+   2026-12-31): Diksha Agre (Used Car Loan) and Jitendra
+   Gaykwad (Sales). Both must see every Used Car file —
+   dashboard, pending popup, days left, Today's Work. */
+function hasUsedCarAccess(u) {
+  if (!u || u.role !== 'staff') return false;
+  var name = String(u.name || '').toLowerCase();
+  var id = String(u.id || '').toLowerCase();
+  return name.indexOf('diksha') === 0 || name.indexOf('jitendra') === 0 ||
+         id.indexOf('diksha') !== -1 || id.indexOf('jitendra') !== -1;
+}
+function staffCanSeeDept(dept, u) {
+  u = u || state.user;
+  if (!u) return false;
+  if (dept && dept === u.dept) return true;
+  return dept === 'Used Car Loan' && hasUsedCarAccess(u);
+}
 function canonicalStage(s) {
   s = String(s || 'Lead').trim();
   if (ALL_STAGES.indexOf(s) !== -1) return s;
@@ -806,7 +869,7 @@ function visibleCases() {
     if (c.deleted) return false;
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
-      return caseDept(c) === u.dept || String(c.assignedStaffId || '') === String(u.id) ||
+      return staffCanSeeDept(caseDept(c), u) || String(c.assignedStaffId || '') === String(u.id) ||
              String(c.createdById || '') === String(u.id);
     }
     if (u.role === 'partner') return String(c.partnerCode || '') === String(u.id);
@@ -833,7 +896,7 @@ function visibleLeads() {
     if (l.deleted) return false;
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
-      return leadDept(l) === u.dept || String(l.assignedStaffId || '') === String(u.id) ||
+      return staffCanSeeDept(leadDept(l), u) || String(l.assignedStaffId || '') === String(u.id) ||
              String(l.createdById || '') === String(u.id);
     }
     if (u.role === 'partner') {
@@ -1138,7 +1201,7 @@ async function mergeWebsiteLeads() {
                   assignedStaffId: '', followUpDate: '', source: 'Website', version: 0 };
       /* Sirf wahi website lead rakho jo is user ko dikhni chahiye */
       var u = state.user;
-      if (u && u.role === 'staff' && leadDept(rec) !== u.dept) return;
+      if (u && u.role === 'staff' && !staffCanSeeDept(leadDept(rec), u)) return;
       if (u && u.role === 'partner') return;
       state.db.leads.unshift(rec);
       byId[l.id] = rec;
@@ -1419,6 +1482,7 @@ function startSession() {
   refreshSaveStatus();
   renderNav();
   renderSection();
+  setTimeout(function () { checkPendingPopup(false); }, 900);
 }
 async function logout(skipServer) {
   if (saveQueue.length && !skipServer) {
@@ -2026,9 +2090,19 @@ function sanctionAmount(c) {
    koi call list nahi hai. Call telecaller ke SIM se lagti hai. */
 var DIALER_TELECALLER_IDS = ['KRUSHNAI07', 'NEHA12', 'POONAM27',
   'PRAGATI14', 'SAYALI17', 'SHABANA18'];
+/* Rahul Sule (MD ke bhai, Sales) ko Auto Dialer mein MD jaisa
+   poora option (user, 2026-12-31): sab telecaller ki report,
+   settings, telecaller chunna, ticker/full screen. Baaki MD
+   cheezein (payout aadi) use nahi milti — sirf dialer. */
+function isRahulSule(u) {
+  u = u || state.user;
+  return !!(u && u.role === 'staff' &&
+    String(u.name || '').toLowerCase().indexOf('rahul') === 0);
+}
+function canDialerAdmin() { return isAdmin() || isRahulSule(); }
 function canDialer() {
   if (!state.user) return false;
-  if (isAdmin()) return true;
+  if (canDialerAdmin()) return true;
   if (!isStaff()) return false;
   if (normalizeDept(state.user.dept) === 'Telecaller') return true;
   return DIALER_TELECALLER_IDS.indexOf(String(state.user.id || '').toUpperCase()) !== -1;
@@ -2434,7 +2508,7 @@ function dialerTickerHtml(rows, label, noFs) {
 function telecallerTickerDashHtml() {
   /* Dashboard par sirf tab, jab dialer data is session mein pehle
      se load ho — dashboard khulne par koi nayi query nahi jayegi. */
-  if (!isAdmin()) return '';
+  if (!canDialerAdmin()) return '';
   var d = state.dialer;
   if (!d || !d.data || !d.data.report || !d.data.report.length) return '';
   return dialerTickerHtml(d.data.report, 'Telecaller Today');
@@ -2788,7 +2862,7 @@ function dialerChangeQueue() {
   var d = dialerState();
   d.loadError = '';
   d.category = val('dialer-category') || 'All';
-  if (isAdmin()) d.telecallerId = val('dialer-telecaller') || d.telecallerId;
+  if (canDialerAdmin()) d.telecallerId = val('dialer-telecaller') || d.telecallerId;
   d.data = null;
   dialerLoad();
 }
@@ -3269,6 +3343,7 @@ function renderDashboard() {
   };
   html += contestBannerHtml();
   html += telecallerTickerDashHtml();
+  html += pendingDashHtml();
   html += '<div class="grid cards">' +
     statCard(s.totalCases, 'Total cases this month', 'navy', goCases('All', 'Open all cases this month')) +
     statCard(s.inProcess, 'In-Process case', 'saffron', goCases('InProcess', 'Open in-process cases')) +
@@ -3360,9 +3435,9 @@ function reminderItems() {
 }
 function renderReminder() {
   var items = reminderItems();
-  var html = '<h2>Today’s Work</h2><p class="muted">Today’s and earlier pending work — lead/case follow-ups, PDD due, DPD, bank queries' +
+  var html = '<h2>Today’s Work</h2>' + todayFilesHtml() + '<p class="muted">Today’s and earlier pending work — lead/case follow-ups, PDD due, DPD, bank queries' +
     (isAdmin() ? ', payout aur invoice' : '') + '.</p>';
-  if (!items.length) return html + '<div class="empty">No pending work today. Well done!</div>';
+  if (!items.length) return html + '<div class="empty">No follow-ups, PDD or DPD pending today.</div>';
   html += items.map(function (it) {
     var open = it.caseId ? 'openCaseDetail(\'' + escJs(it.caseId) + '\')'
       : it.section ? 'showSection(\'' + it.section + '\')' : 'showSection(\'leads\')';
@@ -3422,9 +3497,13 @@ function leadCard(l) {
   return '<div class="lead-card"><div class="row between"><div><b>' + esc(l.name) + '</b> ' +
     '<span class="badge navy">' + esc(dept || 'No department') + '</span> ' +
     '<span class="badge ' + (l.status === 'New' ? 'amber' : '') + '">' + esc(l.status || 'New') + '</span>' +
+    tatBadgeHtml(buildFile(l, l.caseId ? findCase(l.caseId) : null, Date.now()) || { closed: true }) +
+    (l.cibil ? ' <span class="badge ' + (l.cibil >= 750 ? '' : l.cibil >= 650 ? 'amber' : 'red') +
+      '">CIBIL ' + esc(l.cibil) + '</span>' : '') +
     '<div class="muted small">' + esc(l.product || '') + ' • ' + esc(l.phone || '') +
     (l.city ? ' • ' + esc(l.city) : '') + ' • ' + esc(l.date || '') +
     (l.amount ? ' • ' + esc(fmtRs(l.amount)) : '') +
+    (l.cibil ? ' • CIBIL ' + esc(l.cibil) : ' • CIBIL —') +
     (l.source ? ' • ' + esc(l.source) : '') +
     (l.createdByName ? ' • Added by: ' + esc(l.createdByName) : '') + '</div>' +
     (l.note ? '<div class="small">' + esc(l.note) + '</div>' : '') + '</div>' +
@@ -3485,6 +3564,7 @@ function openLeadForm(id) {
     fld('lf-phone', 'Mobile number *', l ? l.phone : '', 'tel') +
     sel('lf-product', 'Product', PRODUCTS, l ? l.product : PRODUCTS[0]) +
     fld('lf-amount', 'Loan amount (Rs.)', l ? l.amount : '', 'number') +
+    fld('lf-cibil', 'Customer CIBIL score (300-900)', l ? (l.cibil || '') : '', 'number') +
     fld('lf-city', 'City', l ? l.city : 'Amravati') +
     sel('lf-target', 'Send lead to', [['auto', 'Auto — to the product department'], ['Back Office', 'To Back Office']],
         l && leadDept(l) === 'Back Office' ? 'Back Office' : 'auto') +
@@ -3500,6 +3580,8 @@ function openLeadForm(id) {
 async function saveLeadForm(id) {
   var name = val('lf-name'), phone = mobile10(val('lf-phone'));
   if (!name || phone.length !== 10) { toast('Please enter a name and a valid 10-digit mobile number.'); return; }
+  var cibil = Number(val('lf-cibil')) || 0;
+  if (cibil && (cibil < 300 || cibil > 900)) { toast('CIBIL score must be between 300 and 900.'); return; }
   var product = val('lf-product');
   var dept = val('lf-target') === 'Back Office' ? 'Back Office' : productDept(product);
   if (!id) {
@@ -3517,6 +3599,7 @@ async function saveLeadForm(id) {
   }
   l.name = name; l.phone = phone; l.product = product; l.city = val('lf-city');
   l.amount = Number(val('lf-amount')) || 0;
+  l.cibil = cibil || '';
   if (isPartner()) {
     l.partnerCode = state.user.id; l.partnerName = state.user.name;
     l.source = 'DSA: ' + state.user.name + ' (' + state.user.id + ')';
@@ -3526,6 +3609,475 @@ async function saveLeadForm(id) {
   await saveLead(l, id ? 'Lead badli' : 'Nayi lead dali', name + ' • ' + product + ' -> ' + dept);
   toast('Lead ' + dept + ' department. Saving...');
 }
+
+
+/* ---------------- Lead pending popup + justification + TAT ----------------
+   Niyam (user, 2026-12-31):
+   - Lead ke 24 ghante baad bhi Documents/Bank Login tak na
+     pahunche to department staff ki screen par popup.
+   - 48 ghante par laal, aur zor se.
+   - Har din stage/kaam badalna chahiye; ek poora working din
+     (Somvaar-Shanivaar) bina pragati gaya to popup.
+   - Samay-seema (TAT): Used Car 4 working din, PL/BL 4 working
+     din, HL/LAP 20 din — lead se disbursement tak.
+   - Popup mein justification zaroori: taiyaar wajah + likhne ka
+     box + Submit. Justification lead/case par note banta hai,
+     MD ko dikhta hai. TAT nikal jaye to justification diye
+     bina popup band nahi hoga.
+   Data wahi jo page mein load hai — koi nayi query nahi. */
+/* PENDING-PURE-START */
+var PENDING_REASONS = [
+  'Customer has not given the documents',
+  'Customer is busy / did not answer the phone',
+  'Bank query is pending',
+  'RCU / Valuation is pending',
+  'Customer is still deciding',
+  'Customer is out of town'
+];
+function tatForProduct(product) {
+  var p = String(product || '').toLowerCase();
+  if (p.indexOf('home') !== -1 || p.indexOf('lap') !== -1 || p.indexOf('property') !== -1)
+    return { days: 20, working: false, label: '20 days' };
+  if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1 || p.indexOf('equipment') !== -1)
+    return { days: 4, working: true, label: '4 working days' };
+  if (p.indexOf('personal') !== -1 || p.indexOf('business') !== -1 || p.indexOf('msme') !== -1)
+    return { days: 4, working: true, label: '4 working days' };
+  return { days: 4, working: true, label: '4 working days' };
+}
+function tatPlan(product) {
+  var p = String(product || '').toLowerCase();
+  if (p.indexOf('home') !== -1 || p.indexOf('lap') !== -1 || p.indexOf('property') !== -1)
+    return [[1, 3, 'Documents'], [4, 5, 'Bank Login'], [6, 12, 'Bank process / valuation / legal'],
+            [13, 16, 'Sanction'], [17, 20, 'Disbursement']];
+  if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1)
+    return [[1, 1, 'Lead + Documents + Login'], [2, 2, 'Sanction'],
+            [3, 3, 'RCU + Vehicle valuation'], [4, 4, 'Disbursement']];
+  return [[1, 1, 'Lead + Documents + Login'], [2, 2, 'Bank process / query'],
+          [3, 3, 'Sanction'], [4, 4, 'Disbursement']];
+}
+function dayStart(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function isWorkingDay(d) { return d.getDay() !== 0; } /* Ravivaar chhodkar */
+function addDays(d, n) { var x = dayStart(d); x.setDate(x.getDate() + n); return x; }
+function tatDeadline(createdMs, tat) {
+  var start = dayStart(createdMs);
+  if (!tat.working) return addDays(start, tat.days - 1);
+  while (!isWorkingDay(start)) start = addDays(start, 1); /* Din 1 = pehla working din */
+  var left = tat.days - 1, cur = start;
+  while (left > 0) { cur = addDays(cur, 1); if (isWorkingDay(cur)) left--; }
+  return cur;
+}
+function tatRemaining(createdMs, tat, nowMs) {
+  var deadline = tatDeadline(createdMs, tat), today = dayStart(nowMs);
+  if (!tat.working) return Math.round((deadline - today) / 86400000) + 1;
+  if (today <= deadline) {
+    var n = 0, cur = today;
+    while (cur <= deadline) { if (isWorkingDay(cur)) n++; cur = addDays(cur, 1); }
+    return n;
+  }
+  var over = 0, c2 = addDays(deadline, 1);
+  while (c2 <= today) { if (isWorkingDay(c2)) over++; c2 = addDays(c2, 1); }
+  return -over;
+}
+function prevWorkingDay(nowMs) {
+  var cur = addDays(dayStart(nowMs), -1);
+  while (!isWorkingDay(cur)) cur = addDays(cur, -1);
+  return cur;
+}
+/* PENDING-PURE-END */
+
+function fileEvents(f) {
+  var ev = [];
+  if (f.lead) ev.push({ at: f.createdMs, label: 'Lead created' });
+  if (f.kase) {
+    ev.push({ at: f.caseCreatedMs || f.createdMs, label: 'Case punch' });
+    (f.kase.history || []).forEach(function (h) {
+      var t = Date.parse(h.at || '');
+      if (t) ev.push({ at: t, label: displayStage(h.stage || '') || 'Work', note: h.note || '' });
+    });
+  }
+  (f.justifications || []).forEach(function (j) {
+    var t = Date.parse(j.at || '');
+    if (t) ev.push({ at: t, label: 'Justification given', note: j.reason || '' });
+  });
+  ev.sort(function (a, b) { return a.at - b.at; });
+  return ev;
+}
+function lastJustification(f) {
+  var j = f.justifications || [];
+  return j.length ? j[j.length - 1] : null;
+}
+function justificationToday(f, nowMs) {
+  var j = lastJustification(f);
+  return !!(j && dayStart(Date.parse(j.at || 0)).getTime() === dayStart(nowMs).getTime());
+}
+/* Ek file = lead (+ uska case) ya bina lead wala case. */
+function buildFile(lead, kase, nowMs) {
+  var createdMs = lead ? leadCreatedTime(lead)
+    : (Date.parse((kase && (kase.createdAt || kase.date)) || '') || 0);
+  if (!createdMs) return null;
+  var product = (lead && lead.product) || (kase && kase.product) || '';
+  var tat = tatForProduct(product);
+  var stage = kase ? canonicalStage(kase.stage) : '';
+  var disbursed = kase && (stage === 'Disbursement' || stage === 'Payout' || isActuallyDisbursed(kase));
+  var closed = disbursed || stage === 'Rejected' ||
+    (lead && lead.status === 'Not Interested');
+  var justifications = (lead && lead.justifications) || (kase && kase.justifications) || [];
+  var f = {
+    lead: lead || null, kase: kase || null,
+    id: lead ? lead.id : kase.id,
+    name: lead ? lead.name : kase.customerName,
+    phone: (lead && lead.phone) || (kase && kase.phone) || '',
+    product: product,
+    dept: lead ? leadDept(lead) : caseDept(kase),
+    amount: (lead && lead.amount) || (kase && kase.amount) || 0,
+    createdMs: createdMs,
+    caseCreatedMs: kase ? (Date.parse(kase.createdAt || kase.date || '') || createdMs) : 0,
+    stage: stage, closed: closed, disbursed: disbursed,
+    justifications: Array.isArray(justifications) ? justifications : [],
+    tat: tat,
+    remaining: tatRemaining(createdMs, tat, nowMs),
+    deadline: tatDeadline(createdMs, tat),
+    hours: Math.floor((nowMs - createdMs) / 3600000),
+    staffId: (kase && kase.assignedStaffId) || (lead && lead.assignedStaffId) || '',
+    createdByName: (lead && lead.createdByName) || (kase && kase.createdByName) || ''
+  };
+  f.dayNo = (function () {
+    var start = dayStart(createdMs), today = dayStart(nowMs), n = 0, cur = start;
+    if (tat.working) while (!isWorkingDay(start)) start = addDays(start, 1);
+    cur = start;
+    while (cur <= today) { if (!tat.working || isWorkingDay(cur)) n++; cur = addDays(cur, 1); }
+    return Math.max(1, n);
+  })();
+  var ev = fileEvents(f);
+  f.events = ev;
+  f.lastProgressMs = ev.length ? ev[ev.length - 1].at : createdMs;
+  if (lead && lead.updatedAt) f.lastProgressMs = Math.max(f.lastProgressMs, Date.parse(lead.updatedAt) || 0);
+  if (kase && kase.updatedAt) f.lastProgressMs = Math.max(f.lastProgressMs, Date.parse(kase.updatedAt) || 0);
+  /* Documents stage tak pahuncha? */
+  f.reachedDocs = !!(kase && stageIndex(stage) >= 1) ||
+    (lead && lead.status === 'Documents');
+  f.reasons = [];
+  if (!closed) {
+    if (f.hours >= 24 && !f.reachedDocs)
+      f.reasons.push(f.hours + ' hours have passed and the file has not reached Documents/Bank Login');
+    if (dayStart(f.lastProgressMs) < prevWorkingDay(nowMs) && dayStart(createdMs) < dayStart(nowMs))
+      f.reasons.push('No stage/work progress yesterday');
+    if (f.remaining <= 0)
+      f.reasons.push('Time limit (TAT ' + tat.label + ') has expired — justification is required');
+    else if (f.remaining <= Math.max(1, Math.round(tat.days * 0.15)))
+      f.reasons.push('Time limit is about to expire — only ' + f.remaining + (f.remaining === 1 ? ' day' : ' days') + ' left');
+  }
+  f.level = (f.remaining <= 0 || f.hours >= 48 && !f.reachedDocs) ? 'red'
+    : (f.reasons.length ? 'amber' : 'ok');
+  if (!closed && f.remaining <= Math.max(1, Math.round(tat.days * 0.15)) && f.level === 'ok') f.level = 'amber';
+  f.needsPopup = !closed && f.reasons.length > 0;
+  f.overdue = !closed && f.remaining <= 0;
+  return f;
+}
+function allFiles(nowMs) {
+  nowMs = nowMs || Date.now();
+  var files = [], usedCases = {};
+  visibleLeads().forEach(function (l) {
+    var kase = l.caseId ? findCase(l.caseId) : null;
+    if (kase) usedCases[kase.id] = 1;
+    var f = buildFile(l, kase, nowMs);
+    if (f) files.push(f);
+  });
+  visibleCases().forEach(function (c) {
+    if (usedCases[c.id] || c.draft) return;
+    var f = buildFile(null, c, nowMs);
+    if (f) files.push(f);
+  });
+  files.sort(function (a, b) {
+    return (a.closed - b.closed) || (a.remaining - b.remaining) || (b.hours - a.hours);
+  });
+  return files;
+}
+function myPendingFiles(nowMs) {
+  var u = state.user;
+  return allFiles(nowMs).filter(function (f) {
+    if (!f.needsPopup) return false;
+    if (isAdmin()) return true;
+    if (isPartner()) return false;
+    return staffCanSeeDept(f.dept, u) || String(f.staffId || '') === String(u.id);
+  });
+}
+function tatBadgeHtml(f) {
+  if (f.closed) return '';
+  if (f.remaining <= 0)
+    return ' <span class="badge red">TAT expired' + (f.remaining < 0 ? ' • ' + (-f.remaining) + ((-f.remaining) === 1 ? ' day' : ' days') + ' overdue' : '') + '</span>';
+  var cls = f.remaining <= Math.max(1, Math.round(f.tat.days * 0.15)) ? 'amber' : 'grey';
+  return ' <span class="badge ' + cls + '">' + f.remaining + (f.remaining === 1 ? ' day' : ' days') + ' left</span>';
+}
+function ageLabel(f) {
+  if (f.hours < 72) return f.hours + (f.hours === 1 ? ' hour' : ' hours');
+  var d = Math.round(f.hours / 24); return d + (d === 1 ? ' day' : ' days');
+}
+function fmtDayShort(d) {
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+/* Din-wise pragati patti: har din kya huva / nahi huva / aaj ka plan. */
+function dayStripHtml(f, nowMs) {
+  nowMs = nowMs || Date.now();
+  var tat = f.tat, today = dayStart(nowMs);
+  var start = dayStart(f.createdMs);
+  if (tat.working) while (!isWorkingDay(start)) start = addDays(start, 1);
+  var total = Math.max(tat.days, f.dayNo);
+  var showFrom = total > 8 ? Math.max(1, Math.min(f.dayNo - 3, total - 6)) : 1;
+  var showTo = total > 8 ? showFrom + 6 : total;
+  var byDate = {};
+  f.events.forEach(function (e) {
+    var k = dayStart(e.at).getTime();
+    if (!byDate[k]) byDate[k] = [];
+    byDate[k].push(e.label);
+  });
+  var plan = tatPlan(f.product);
+  var html = '<div class="day-strip">';
+  var cur = start, dayNo = 0, guard = 0;
+  while (dayNo < total && guard++ < 60) {
+    if (!tat.working || isWorkingDay(cur)) {
+      dayNo++;
+      if (dayNo >= showFrom && dayNo <= showTo) {
+        var labels = byDate[cur.getTime()] || [];
+        var isToday = cur.getTime() === today.getTime();
+        var isPast = cur < today;
+        var planTxt = '';
+        plan.forEach(function (p) { if (dayNo >= p[0] && dayNo <= p[1]) planTxt = p[2]; });
+        var cls, txt;
+        if (labels.length) { cls = 'ok'; txt = '✓ ' + labels[labels.length - 1]; }
+        else if (isToday) { cls = 'today'; txt = 'Today: ' + (planTxt || 'make progress'); }
+        else if (isPast) { cls = 'miss'; txt = '✗ No progress'; }
+        else { cls = 'plan'; txt = planTxt || '—'; }
+        html += '<div class="day-box ' + cls + '"><b>DAY ' + dayNo + ' • ' +
+          esc(fmtDayShort(cur)) + '</b><span>' + esc(txt) + '</span></div>';
+      }
+    }
+    cur = addDays(cur, 1);
+  }
+  return html + '</div>';
+}
+function tatBarHtml(f) {
+  var pct = Math.min(100, Math.round(f.dayNo / f.tat.days * 100));
+  var cls = f.remaining <= 0 ? 'red' : f.level === 'amber' ? 'amber' : '';
+  return '<div class="tat-bar"><i class="' + cls + '" style="width:' + pct + '%"></i></div>' +
+    '<div class="muted small">Day ' + f.dayNo + ' / ' + f.tat.days + ' (' + esc(f.tat.label) +
+    ') • Last day: ' + esc(fmtDayShort(f.deadline)) +
+    (f.remaining > 0 ? ' • <b>' + f.remaining + (f.remaining === 1 ? ' day' : ' days') + ' left</b>'
+      : ' • <b style="color:#c21807">time limit expired</b>') + '</div>';
+}
+function lastJustHtml(f) {
+  var j = lastJustification(f);
+  if (!j) return '<div class="pend-last" style="color:#c21807;background:#fdecec;border-color:#f3b8b8">' +
+    '<b>No justification received yet.</b></div>';
+  return '<div class="pend-last"><b>Justification:</b> ' + esc(j.reason || '') +
+    (j.text ? ' — ' + esc(j.text) : '') + '<br><span class="muted">' +
+    esc(j.byName || '') + ' • ' + esc(String(j.at || '').slice(0, 10)) + '</span></div>';
+}
+function fileOpenBtn(f, label) {
+  var fn = f.kase ? 'openCaseDetail(\'' + escJs(f.kase.id) + '\')'
+    : 'openLeadForm(\'' + escJs(f.lead.id) + '\')';
+  return '<button class="btn small" onclick="' + fn + '">' + (label || 'Open') + '</button>';
+}
+/* Snooze: popup baar-baar pareshan na kare. */
+function pendingSnoozeMap() {
+  try { return JSON.parse(localStorage.getItem('lb_pending_snooze_' + state.user.id) || '{}'); }
+  catch (e) { return {}; }
+}
+function pendingSnoozeSet(map) {
+  try { localStorage.setItem('lb_pending_snooze_' + state.user.id, JSON.stringify(map)); } catch (e) {}
+}
+function pendingSnoozeFile(id, hours) {
+  var map = pendingSnoozeMap();
+  map[id] = Date.now() + hours * 3600000;
+  pendingSnoozeSet(map);
+}
+var _pendingShownIds = [];
+function checkPendingPopup(force) {
+  if (!state.user || state.mustChangePassword || isAdmin() || isPartner()) return;
+  var modal = $('modal-bg');
+  if (!force && modal && modal.classList.contains('open')) return;
+  if (!force && document.hidden) return;
+  if (!force && new Date().getDay() === 0) return; /* Ravivaar chhutti */
+  var now = Date.now(), snooze = pendingSnoozeMap();
+  var list = myPendingFiles(now).filter(function (f) {
+    if (force) return true;
+    if (f.overdue && !justificationToday(f, now)) return true; /* TAT nikal gaya: snooze nahi */
+    return !(snooze[f.id] && snooze[f.id] > now);
+  });
+  if (list.length) openPendingPopup(list, now);
+}
+function openPendingPopup(list, nowMs) {
+  nowMs = nowMs || Date.now();
+  _pendingShownIds = list.map(function (f) { return f.id; });
+  var anyRed = list.some(function (f) { return f.level === 'red'; });
+  var html = '<div class="pend-head' + (anyRed ? ' red' : '') + '">' +
+    '<h3>⚠ This file is incomplete — please complete it</h3>' +
+    '<p>' + list.length + (list.length === 1 ? ' file has' : ' files have') + ' pending work. ' +
+    'Submit a justification for each file — it will be visible to the MD.</p></div>';
+  html += list.map(function (f, i) {
+    return '<div class="pend-row' + (f.level === 'red' ? ' red' : '') + '" id="pend-row-' + i + '">' +
+      '<div class="row between"><span class="pend-name">' + esc(f.name) + '</span>' +
+      '<span><span class="badge ' + (f.level === 'red' ? 'red' : 'amber') + '">' + ageLabel(f) + '</span>' +
+      tatBadgeHtml(f) + '</span></div>' +
+      '<div class="muted small">' + esc(f.product) + ' • ' + esc(f.dept || '') +
+      (f.amount ? ' • ' + esc(fmtRs(f.amount)) : '') + ' • Stage: ' +
+      esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) + '</div>' +
+      '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' +
+      tatBarHtml(f) + dayStripHtml(f, nowMs) + lastJustHtml(f) +
+      '<div class="pend-chips">' + PENDING_REASONS.map(function (r) {
+        return '<button type="button" class="pend-chip" onclick="pendChip(this)">' + esc(r) + '</button>';
+      }).join('') + '</div>' +
+      '<textarea id="pend-text-' + i + '" placeholder="Write the reason — why has no work been done on this file so far, and when will it be done?"></textarea>' +
+      '<div class="row" style="margin-top:9px">' + fileOpenBtn(f, 'Open File') +
+      '<button class="btn" onclick="submitJustification(' + i + ',\'' + escJs(f.id) + '\')">Submit Justification</button></div>' +
+      '</div>';
+  }).join('');
+  html += '<div class="row" style="margin-top:4px">' +
+    '<button class="btn secondary" onclick="dismissPendingPopup()">Remind Me Later</button>' +
+    '<span class="muted small">If you close this, you will be reminded again after a few hours. ' +
+    'A file past its time limit cannot be closed without submitting a justification.</span></div>';
+  openModal(html);
+  /* Bahar click karke band karna bhi wahi niyam manega. */
+  $('modal-bg').onclick = function (e) { if (e.target === this) dismissPendingPopup(); };
+  /* Dikhaya gaya popup din mein kuch hi baar aaye. */
+  list.forEach(function (f) {
+    if (!f.overdue) pendingSnoozeFile(f.id, f.level === 'red' ? 2 : 4);
+  });
+}
+function pendChip(btn) {
+  var box = btn.parentNode;
+  Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('on'); });
+  btn.classList.add('on');
+}
+function pendingOverdueWithoutJust() {
+  var now = Date.now();
+  return myPendingFiles(now).filter(function (f) {
+    return f.overdue && !justificationToday(f, now) &&
+      _pendingShownIds.indexOf(f.id) !== -1;
+  });
+}
+function dismissPendingPopup() {
+  var left = pendingOverdueWithoutJust();
+  if (left.length) {
+    toast('Please submit the justification first — ' + left.length +
+      (left.length === 1 ? ' file has' : ' files have') + ' crossed the time limit.');
+    return;
+  }
+  $('modal-bg').onclick = function (e) { if (e.target === this) closeModal(); };
+  closeModal();
+}
+async function submitJustification(rowIdx, fileId) {
+  var row = $('pend-row-' + rowIdx);
+  var chip = row ? row.querySelector('.pend-chip.on') : null;
+  var reason = chip ? chip.textContent : '';
+  var text = val('pend-text-' + rowIdx).trim();
+  if (!reason && !text) { toast('Please select or write a reason, then submit.'); return; }
+  var f = allFiles(Date.now()).filter(function (x) { return String(x.id) === String(fileId); })[0];
+  if (!f) { toast('File not found. Please reopen the page.'); return; }
+  var entry = { at: new Date().toISOString(), byId: state.user.id, byName: state.user.name,
+    reason: reason, text: text, hours: f.hours, remaining: f.remaining };
+  var stamp = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  var noteLine = '[' + stamp + ' • ' + state.user.name + '] Justification: ' +
+    (reason || '') + (text ? ' — ' + text : '');
+  if (f.lead) {
+    if (!Array.isArray(f.lead.justifications)) f.lead.justifications = [];
+    f.lead.justifications.push(entry);
+    f.lead.note = (f.lead.note ? f.lead.note + '\n' : '') + noteLine;
+    await saveLead(f.lead, 'Justification submitted', f.name + ' • ' + (reason || text));
+  } else {
+    if (!Array.isArray(f.kase.justifications)) f.kase.justifications = [];
+    f.kase.justifications.push(entry);
+    caseHistory(f.kase, canonicalStage(f.kase.stage), noteLine);
+    await saveCase(f.kase, 'Justification submitted', f.name + ' • ' + (reason || text));
+  }
+  pendingSnoozeFile(f.id, 20); /* kal subah phir, aaj nahi */
+  if (row) {
+    row.classList.add('done'); row.classList.remove('red');
+    row.innerHTML = '<div class="pend-name">✓ ' + esc(f.name) + '</div>' +
+      '<div class="small" style="color:#0f6b0d;font-weight:800">Justification submitted — ' +
+      'visible to the MD, and a note has been added to the lead.</div>';
+  }
+  toast('Justification submitted.');
+}
+/* Dashboard: MD ko sab file ki samay sthiti, staff ko apni pending strip. */
+function pendingDashHtml() {
+  if (!state.user || isPartner()) return '';
+  var now = Date.now();
+  if (!isAdmin()) {
+    var mine = myPendingFiles(now);
+    if (!mine.length) return '';
+    var red = mine.some(function (f) { return f.level === 'red'; });
+    return '<div class="pend-strip' + (red ? ' red' : '') + '"><span>⚠ ' + mine.length +
+      (mine.length === 1 ? ' file is' : ' files are') + ' pending (24 hours / time limit)</span>' +
+      '<button class="btn small" onclick="checkPendingPopup(true)">View</button></div>';
+  }
+  var files = allFiles(now).filter(function (f) { return !f.closed; });
+  if (!files.length) return '';
+  var over = files.filter(function (f) { return f.overdue; }).length;
+  var near = files.filter(function (f) { return !f.overdue && f.level !== 'ok'; }).length;
+  var noProg = files.filter(function (f) {
+    return f.reasons.join(' ').indexOf('No stage/work progress yesterday') !== -1;
+  }).length;
+  var html = '<div class="card" style="margin:0 0 12px"><h3>File Time Limit (TAT) — All Files</h3>' +
+    '<div class="row" style="margin:0 0 10px">' +
+    '<span class="badge red">Time expired: ' + over + '</span>' +
+    '<span class="badge amber">Expiring soon / pending: ' + near + '</span>' +
+    '<span class="badge grey">No progress yesterday: ' + noProg + '</span>' +
+    '<span class="badge navy">Active files: ' + files.length + '</span></div>';
+  html += files.slice(0, 12).map(function (f) {
+    return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
+      '<div class="row between"><b>' + esc(f.name) + '</b><span>' +
+      '<span class="badge grey">' + esc(f.dept || '') + '</span>' + tatBadgeHtml(f) + '</span></div>' +
+      '<div class="muted small">' + esc(f.product) + ' • Stage: ' +
+      esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) + ' • Staff: ' +
+      esc(staffName(f.staffId) || f.createdByName || '—') + ' • ' + ageLabel(f) + '</div>' +
+      (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
+      tatBarHtml(f) + dayStripHtml(f, now) + lastJustHtml(f) +
+      '<div class="row" style="margin-top:8px">' + fileOpenBtn(f) + waBtn(f.phone) + callBtn(f.phone) + '</div></div>';
+  }).join('');
+  if (files.length > 12) html += '<div class="muted small">' + (files.length - 12) + ' more ' + ((files.length - 12) === 1 ? 'file' : 'files') + ' below.</div>';
+  return html + '</div>';
+}
+/* Today's Work: aaj ki filein samay-seema ke hisaab se upar. */
+function todayFilesHtml() {
+  if (!state.user) return '';
+  var now = Date.now();
+  var files = allFiles(now).filter(function (f) {
+    if (f.closed) return false;
+    if (isAdmin() || isPartner()) return true;
+    return staffCanSeeDept(f.dept, state.user) || String(f.staffId || '') === String(state.user.id);
+  });
+  if (!files.length) return '';
+  var plan = function (f) {
+    var txt = '';
+    tatPlan(f.product).forEach(function (p) {
+      if (f.dayNo >= p[0] && f.dayNo <= p[1]) txt = p[2];
+    });
+    return txt || 'Disbursement';
+  };
+  var html = '<div class="card" style="margin:0 0 12px"><h3>Today’s Files — by time limit</h3>' +
+    '<p class="muted small" style="margin:0 0 10px">Work on the top file first. ' +
+    'Every file must move to the next stage/work today, otherwise a justification will be required tomorrow.</p>';
+  html += files.slice(0, 15).map(function (f) {
+    return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
+      '<div class="row between"><b>' + esc(f.name) + '</b><span>' +
+      (f.needsPopup ? '<span class="badge red">Pending</span>' : '') + tatBadgeHtml(f) + '</span></div>' +
+      '<div class="muted small">' + esc(f.product) + ' • ' + esc(f.dept || '') + ' • Stage: ' +
+      esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) +
+      (isAdmin() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
+      '<div class="small" style="font-weight:900;color:#701a08;margin-top:4px">Today’s work: ' +
+      esc(plan(f)) + '</div>' +
+      (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
+      tatBarHtml(f) + dayStripHtml(f, now) +
+      '<div class="row" style="margin-top:8px">' + fileOpenBtn(f, 'Open File') +
+      waBtn(f.phone) + callBtn(f.phone) +
+      (f.needsPopup && !isAdmin() && !isPartner()
+        ? '<button class="btn small secondary" onclick="checkPendingPopup(true)">Give Justification</button>' : '') +
+      '</div></div>';
+  }).join('');
+  return html + '</div>';
+}
+setInterval(function () { checkPendingPopup(false); }, 10 * 60000);
 
 /* ---------------- Cases / Pipeline / Status / Draft ---------------- */
 function nextCaseId() {
@@ -3622,7 +4174,8 @@ function caseCard(c) {
      nazar mein; Kholein/WhatsApp/call button wahi, jagah kam. */
   return '<div class="case-card"><div class="row between" style="gap:4px;flex-wrap:nowrap">' +
     '<span class="name">' + esc(c.customerName) + '</span>' +
-    stageBadge(canonicalStage(c.stage)) + '</div>' +
+    stageBadge(canonicalStage(c.stage)) +
+    tatBadgeHtml(buildFile(null, c, Date.now()) || { closed: true }) + '</div>' +
     '<div class="meta"><span class="amt">' +
     fmtRsShort(disbAmount(c) || sanctionAmount(c) || c.amount) + '</span> • ' +
     esc(c.bank || 'Bank not selected') + '</div>' +
