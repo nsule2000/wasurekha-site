@@ -408,7 +408,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-pending-english-v15'
+  APP_VERSION: '2026-12-31-rahul-viewonly-v16'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2090,19 +2090,22 @@ function sanctionAmount(c) {
    koi call list nahi hai. Call telecaller ke SIM se lagti hai. */
 var DIALER_TELECALLER_IDS = ['KRUSHNAI07', 'NEHA12', 'POONAM27',
   'PRAGATI14', 'SAYALI17', 'SHABANA18'];
-/* Rahul Sule (MD ke bhai, Sales) ko Auto Dialer mein MD jaisa
-   poora option (user, 2026-12-31): sab telecaller ki report,
-   settings, telecaller chunna, ticker/full screen. Baaki MD
-   cheezein (payout aadi) use nahi milti — sirf dialer. */
+/* Rahul Sule (MD ke bhai, Sales) telecaller NAHI hai
+   (user, 2026-12-31 sudhaar): Auto Dialer mein use sirf
+   VIEW milega — sab telecaller ki report, ticker aur
+   full screen dekh sakta hai, lekin call/result/settings
+   nahi. Uski apni queue bhi nahi dikhegi. */
 function isRahulSule(u) {
   u = u || state.user;
   return !!(u && u.role === 'staff' &&
     String(u.name || '').toLowerCase().indexOf('rahul') === 0);
 }
-function canDialerAdmin() { return isAdmin() || isRahulSule(); }
+/* Dialer admin sirf MD hai. */
+function canDialerAdmin() { return isAdmin(); }
+function isDialerViewer() { return !isAdmin() && isRahulSule(); }
 function canDialer() {
   if (!state.user) return false;
-  if (canDialerAdmin()) return true;
+  if (canDialerAdmin() || isDialerViewer()) return true;
   if (!isStaff()) return false;
   if (normalizeDept(state.user.dept) === 'Telecaller') return true;
   return DIALER_TELECALLER_IDS.indexOf(String(state.user.id || '').toUpperCase()) !== -1;
@@ -2130,7 +2133,9 @@ function renderDialer() {
     inner = '<div class="card"><h2>Auto Dialer</h2><p>' + esc(d.loadError) +
       '</p><button class="btn" onclick="dialerRetryLoad()">Try Again</button></div>';
   } else {
-    inner = '<div class="card"><h2>Auto Dialer</h2><p class="muted">Loading your call list...</p></div>';
+    inner = '<div class="card"><h2>Auto Dialer</h2><p class="muted">' +
+      (isDialerViewer() ? 'Loading telecaller report...'
+        : 'Loading your call list...') + '</p></div>';
   }
   return '<div id="dialer-root">' + inner + '</div>';
 }
@@ -2204,8 +2209,27 @@ function dialerHtml() {
   var settings = data.settings || { target: 100, dailyDefault: 100, daily: {} };
   var target = Number(settings.target) || 100;
   var pct = Math.min(100, Math.round((p.todayCalls || 0) / target * 100));
-  var html = '<div class="row between"><h2 style="margin:0">Auto Dialer</h2>' +
+  var html = '<div class="row between"><h2 style="margin:0">Auto Dialer' +
+    (isDialerViewer() ? ' <span class="badge">View Only</span>' : '') +
+    '</h2>' +
     '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
+  if (isDialerViewer() || data.viewOnly) {
+    /* Rahul: sirf report/ticker/full screen. Call, result,
+       queue aur settings ke button hi nahi dikhenge. */
+    html += '<div class="card" style="margin-top:12px">' +
+      '<p style="margin:0"><b>View only.</b> You can see every ' +
+      'telecaller\'s report, ticker and full screen here. ' +
+      'Calling, call results and settings are not available ' +
+      'in this login.</p></div>' +
+      '<div class="grid cards" style="margin-top:12px">' +
+      statCard(p.todayCalls || 0, 'Calls today (all telecallers)', 'navy') +
+      statCard(p.todayInterested || 0, 'Interested today', '') +
+      statCard(p.retryPending || 0, 'Retry / Callback pending', 'saffron') +
+      statCard(p.poolRemaining || 0, 'New leads remaining', 'maroon') +
+      '</div>';
+    if (data.report) html += dialerReportHtml(data);
+    return html;
+  }
   if (data.writeLimit) {
     html += '<div class="card" style="margin-top:12px"><b>' +
       esc(dialerErrorText({ error: 'daily_write_limit' })) + '</b></div>';
@@ -2508,7 +2532,7 @@ function dialerTickerHtml(rows, label, noFs) {
 function telecallerTickerDashHtml() {
   /* Dashboard par sirf tab, jab dialer data is session mein pehle
      se load ho — dashboard khulne par koi nayi query nahi jayegi. */
-  if (!canDialerAdmin()) return '';
+  if (!canDialerAdmin() && !isDialerViewer()) return '';
   var d = state.dialer;
   if (!d || !d.data || !d.data.report || !d.data.report.length) return '';
   return dialerTickerHtml(d.data.report, 'Telecaller Today');
@@ -2859,6 +2883,7 @@ async function dialerReportDownload() {
   } catch (e) { toast('Network problem — report download failed.'); }
 }
 function dialerChangeQueue() {
+  if (isDialerViewer()) { dialerLoad(); return; }
   var d = dialerState();
   d.loadError = '';
   d.category = val('dialer-category') || 'All';
@@ -2872,6 +2897,7 @@ function dialerChangeQueue() {
    se purana samay nahi chalega. */
 var DIALER_CALL_KEY = 'loanbox_dialer_call_started';
 function dialerCallStarted(leadId) {
+  if (isDialerViewer()) return;
   var now = Date.now();
   dialerState().callStartedAt = now;
   try {
@@ -2898,14 +2924,20 @@ function dialerClearCallTimer() {
   try { localStorage.removeItem(DIALER_CALL_KEY); } catch (e) {}
 }
 function dialerPause(p) {
+  if (isDialerViewer()) return;
   dialerState().paused = !!p;
   renderSection();
 }
 function dialerToggleCallback(show) {
+  if (isDialerViewer()) return;
   dialerState().showCallback = !!show;
   renderSection();
 }
 async function dialerSaveResult(result) {
+  if (isDialerViewer()) {
+    toast('View only — call results cannot be saved in this login.');
+    return;
+  }
   var d = dialerState();
   if (!d.data || !d.data.current || d.loading) return;
   dialerRestoreCallTimer(d.data.current.id);
@@ -2953,6 +2985,10 @@ async function dialerSaveResult(result) {
   d.loading = false;
 }
 async function dialerSkip() {
+  if (isDialerViewer()) {
+    toast('View only — the queue cannot be changed in this login.');
+    return;
+  }
   var d = dialerState();
   if (!d.data || !d.data.current) return;
   dialerClearCallTimer();
@@ -2973,6 +3009,10 @@ async function dialerSkip() {
   dialerLoad();
 }
 async function dialerSaveSettings() {
+  if (!canDialerAdmin()) {
+    toast('View only — settings can be changed by the MD only.');
+    return;
+  }
   var d = dialerState();
   var daily = {};
   (d.data.telecallers || []).forEach(function (t) {
