@@ -525,15 +525,19 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-cases-visible-v24'
+  APP_VERSION: '2026-12-31-code-payout-v25'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
   cases: 'wpl_v4_files', leads: 'wpl_v4_leads', audit: 'wpl_v4_audit_log',
   daily: 'wpl_v4_loanbox_daily', loginlog: 'wpl_v4_loanbox_loginlog',
-  settings: 'wpl_v4_loanbox_settings'
+  settings: 'wpl_v4_loanbox_settings', payoutGrid: 'wpl_v4_payoutgrid'
 };
 var DEPARTMENTS = ['HL/LAP', 'PL/BL', 'Used Car Loan', 'Back Office', 'Sales', 'Telecaller'];
+/* Code / DSA channel — file kis code mein login hui.
+   Staff ko sirf code ka naam dikhta hai; payout % sirf MD ko
+   (server staff/DSA ko grid bhejta hi nahi). */
+var CODE_CHANNELS = ['Wasurekha', 'Star Power', 'Urban Money', 'Finwizz', 'Kuwy', 'Girnar', 'RC Limit'];
 var STAGES = ['Lead', 'Documents', 'Bank Login', 'Sanction', 'Disbursement', 'Payout'];
 var ALL_STAGES = STAGES.concat(['Rejected']);
 var PRODUCTS = ['Home Loan', 'Loan Against Property (LAP)', 'Used Car Loan', 'New Car Loan', 'Personal Loan', 'Business & MSME Loan', 'Commercial Vehicle & Equipment'];
@@ -711,20 +715,76 @@ function eligibilityEstimate(monthlyIncome, existingEmi, annualRatePct, months) 
   }
   return { emiRoom: emiRoom, loanAmount: loan };
 }
-/* Payout hisaab grid se: bank+product ka % dhoondho */
-function gridPct(grid, bank, product) {
+/* Payout hisaab grid se: channel + bank + product + rakam
+   slab ka % dhoondho. Bank naam variant wala ho sakta hai
+   (jaise "AXIS BANK - BIL(...)"), isliye shabd milan. */
+function bankTokens(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/).filter(function (t) {
+      return t && ['bank', 'finance', 'financial', 'ltd', 'limited', 'pvt', 'the'].indexOf(t) === -1;
+    });
+}
+function gridMatch(grid, bank, product, channel, amount) {
   var rows = Array.isArray(grid) ? grid : [];
+  var caseTokens = bankTokens(bank);
   var best = null;
   rows.forEach(function (g) {
-    if (g.deleted) return;
-    var bankOk = !g.bank || String(g.bank).toLowerCase() === String(bank || '').toLowerCase();
-    var prodOk = !g.product || String(g.product).toLowerCase() === String(product || '').toLowerCase();
-    if (bankOk && prodOk) {
-      var score = (g.bank ? 2 : 0) + (g.product ? 1 : 0);
-      if (!best || score > best.score) best = { pct: Number(g.pct) || 0, score: score };
+    if (g.deleted || g.pct == null || g.pct === '') return;
+    if (channel && g.channel && g.channel !== channel) return;
+    if (g.product && product && g.product !== product) return;
+    var amt = Number(amount) || 0;
+    if (amt && (g.minAmt || g.maxAmt)) {
+      if (g.minAmt && amt <= g.minAmt && g.minAmt > 0 && amt !== g.minAmt) {
+        /* slab seema: min se upar (Kuwy >15L), min barabar
+           pichle slab mein aata hai */
+        if (!(g.maxAmt && amt > g.minAmt)) return;
+      }
+      if (g.maxAmt && amt > g.maxAmt) return;
+      if (g.minAmt && amt < g.minAmt) return;
     }
+    var score = 0;
+    if (g.channel && channel && g.channel === channel) score += 8;
+    if (g.product && product && g.product === product) score += 4;
+    if (g.bank) {
+      var gt = bankTokens(g.bank);
+      var common = 0;
+      caseTokens.forEach(function (t) { if (gt.indexOf(t) !== -1) common++; });
+      /* Pehla shabd milna zaroori (AU vs Utkarsh Small
+         Finance Bank jaisa galat milan na ho), ya kam se
+         kam do shabd milein. */
+      if (!common || (gt[0] !== caseTokens[0] && common < 2)) return;
+      score += common * 2;
+      /* variant jitna chhota/seedha, utna pakka milan */
+      if (gt.length <= caseTokens.length + 1) score += 1;
+    }
+    if (g.minAmt || g.maxAmt) score += 2;
+    if (!best || score > best.score) best = { row: g, pct: Number(g.pct) || 0, score: score };
   });
-  return best ? best.pct : 0;
+  return best;
+}
+function gridPct(grid, bank, product, channel, amount) {
+  var m = gridMatch(grid, bank, product, channel, amount);
+  return m ? m.pct : 0;
+}
+function payoutGridRows() {
+  var rows = (state.db && state.db.payoutGrid) || [];
+  var legacy = (state.db && state.db.settings && state.db.settings.payoutGrid) || [];
+  return rows.concat(legacy.map(function (g, i) {
+    return Object.assign({ id: 'legacy' + i, channel: '', legacy: true }, g);
+  }));
+}
+function caseChannel(c) {
+  if (c && c.codeChannel) return c.codeChannel;
+  var list = (c && c.bankLogins) || [];
+  for (var i = list.length - 1; i >= 0; i--) if (list[i].channel) return list[i].channel;
+  return 'Wasurekha';
+}
+function expectedPayout(c) {
+  var p = c.payout || {};
+  if (Number(p.gross) > 0) return { gross: Number(p.gross), pct: Number(p.pct) || 0, row: null, saved: true };
+  var m = gridMatch(payoutGridRows(), c.bank, c.product, caseChannel(c), disbAmount(c));
+  if (!m) return { gross: 0, pct: 0, row: null, saved: false };
+  return { gross: Math.round(disbAmount(c) * m.pct / 100), pct: m.pct, row: m.row, saved: false };
 }
 function payoutCalc(disbursedAmount, pct, tdsPct) {
   var gross = Math.round((Number(disbursedAmount) || 0) * (Number(pct) || 0) / 100);
@@ -821,7 +881,7 @@ function matchDpdRow(cases, row) {
 var state = {
   user: null, sessionToken: '', loginRole: 'staff', section: 'dashboard',
   mustChangePassword: false, pendingPasswordChange: null,
-  db: { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null },
+  db: { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null, payoutGrid: [] },
   caseView: 'pipeline', leadView: 'all', dashMonth: '', lastActivity: Date.now(), idleWarned: false,
   navStack: [],
   filters: { leadQ: '', leadStatus: 'All', leadDept: 'All', caseQ: '', caseProduct: 'All', caseBank: 'All', caseDept: 'All', caseStages: null,
@@ -1251,7 +1311,8 @@ function handleConflicts(conflicts) {
       : cf.collection === 'leads' ? state.db.leads
       : cf.collection === 'daily' ? state.db.daily
       : cf.collection === 'staff' ? state.db.staff
-      : cf.collection === 'partners' ? state.db.partners : null;
+      : cf.collection === 'partners' ? state.db.partners
+      : cf.collection === 'payoutGrid' ? state.db.payoutGrid : null;
     if (cf.collection === 'settings') { state.db.settings = cf.fresh; return; }
     if (!coll || !cf.fresh) return;
     var idField = cf.collection === 'partners' ? 'code' : 'id';
@@ -1356,7 +1417,8 @@ function applyPortalData(data) {
     daily: Array.isArray(data[KEYS.daily]) ? data[KEYS.daily] : [],
     audit: Array.isArray(data[KEYS.audit]) ? data[KEYS.audit] : [],
     loginlog: Array.isArray(data[KEYS.loginlog]) ? data[KEYS.loginlog] : [],
-    settings: data[KEYS.settings] || null
+    settings: data[KEYS.settings] || null,
+    payoutGrid: Array.isArray(data[KEYS.payoutGrid]) ? data[KEYS.payoutGrid] : []
   };
   state.db.cases.forEach(function (c) { c.stage = canonicalStage(c.stage); });
   if (state.db.settings && !Array.isArray(state.db.settings.payoutGrid)) state.db.settings.payoutGrid = [];
@@ -1848,7 +1910,7 @@ async function logout(skipServer) {
   state.user = null; state.sessionToken = ''; saveQueue = []; lastSavedAt = '';
   clearPersistedSession();
   state.mustChangePassword = false; state.pendingPasswordChange = null;
-  state.db = { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null };
+  state.db = { admin: null, staff: [], partners: [], cases: [], leads: [], daily: [], audit: [], loginlog: [], settings: null, payoutGrid: [] };
   $('app-view').classList.add('hidden');
   $('password-change-view').classList.add('hidden');
   telecallerFullscreenClose();
@@ -4845,6 +4907,7 @@ function openCaseForm(id, asDraft, fromLead) {
     fld('cf-phone', 'Mobile number', c ? c.phone : lead ? lead.phone : '', 'tel') +
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
+    sel('cf-channel', 'Code / DSA Channel', CODE_CHANNELS, c ? caseChannel(c) : 'Wasurekha') +
     fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : lead ? lead.amount : '', 'number') +
     sel('cf-stage', isAdmin() ? 'Stage' : 'Stage (step by step)',
         c ? stageOptionsFor(c.stage) : (isAdmin() ? visibleAllStages() : [['Lead', 'Lead (naya case yahin se shuru)']]),
@@ -4906,6 +4969,7 @@ async function saveCaseForm(id, asDraft, fromLead) {
   c.phone = mobile10(val('cf-phone')) || val('cf-phone');
   c.product = val('cf-product');
   c.bank = val('cf-bank');
+  c.codeChannel = val('cf-channel') || 'Wasurekha';
   c.amount = num('cf-amount');
   c.stage = val('cf-stage');
   /* Payout stage sirf MD badal sakta hai: staff ke edit se
@@ -5098,7 +5162,8 @@ async function deleteDoc(id, i) {
 function caseBankHtml(c) {
   var list = (c.bankLogins || []).map(function (b, i) {
     return '<div class="list-item"><b>' + esc(b.bank || '') + '</b> ' +
-      '<span class="badge navy">' + esc(b.status || 'Login Hua') + '</span>' +
+      '<span class="badge navy">' + esc(b.status || 'Login Hua') + '</span> ' +
+      '<span class="badge">Code: ' + esc(b.channel || caseChannel(c)) + '</span>' +
       '<div class="muted small">Login: ' + esc(b.loginDate || '—') + ' • LAN/App No.: ' + esc(b.lan || '—') +
       ' • RM: ' + esc(b.rmName || '—') + (b.rmMobile ? ' (' + esc(b.rmMobile) + ')' : '') + '</div>' +
       (b.query ? '<div class="small"><b>Bank Query:</b> ' + esc(b.query) + ' (' + esc(b.queryDate || '') + ')</div>' : '') +
@@ -5118,6 +5183,7 @@ function openBankForm(caseId, idx) {
   var b = (idx != null && c.bankLogins[idx]) ? c.bankLogins[idx] : {};
   openModal(modalHead('Bank Login — ' + c.id) + '<div class="form-grid">' +
     sel('bk-bank', 'Bank', [''].concat(BANKS), b.bank || c.bank || '') +
+    sel('bk-channel', 'Code / DSA Channel', CODE_CHANNELS, b.channel || caseChannel(c)) +
     fld('bk-date', 'Login date', b.loginDate || todayIso(), 'date') +
     fld('bk-lan', 'LAN / Application No.', b.lan || c.lan || '') +
     fld('bk-rm', 'Bank RM name', b.rmName || '') +
@@ -5134,7 +5200,7 @@ function openBankForm(caseId, idx) {
 }
 async function saveBankForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
-  var rec = { bank: val('bk-bank'), loginDate: val('bk-date'), lan: val('bk-lan'),
+  var rec = { bank: val('bk-bank'), channel: val('bk-channel') || 'Wasurekha', loginDate: val('bk-date'), lan: val('bk-lan'),
     rmName: val('bk-rm'), rmMobile: mobile10(val('bk-rmmob')), status: val('bk-status'),
     query: val('bk-query'), queryDate: val('bk-qdate'), queryReply: val('bk-reply'),
     queryReplyDate: val('bk-rdate'), note: val('bk-note') };
@@ -5142,6 +5208,7 @@ async function saveBankForm(caseId, idx) {
   if (idx == null) c.bankLogins.push(rec); else c.bankLogins[idx] = rec;
   if (rec.lan) c.lan = rec.lan;
   if (rec.bank) c.bank = rec.bank;
+  c.codeChannel = rec.channel;
   /* Application number mil gaya aur case Documents par hai
      to Bank Login stage pura ho gaya. Lead par hai to pehle
      Documents step hoga (step by step niyam). */
@@ -5150,7 +5217,7 @@ async function saveBankForm(caseId, idx) {
     c.stage = 'Bank Login'; bankStageMoved = true;
     caseHistory(c, 'Bank Login', 'Application No. ' + rec.lan + ' mila — Bank Login stage pura');
   }
-  caseHistory(c, canonicalStage(c.stage), 'Bank login: ' + rec.bank + ' • ' + rec.status);
+  caseHistory(c, canonicalStage(c.stage), 'Bank login: ' + rec.bank + ' • Code: ' + rec.channel + ' • ' + rec.status);
   await saveCase(c, 'Bank login record', c.id + ' • ' + rec.bank + ' • ' + rec.status);
   openCaseDetail(caseId, 'bank');
   if (bankStageMoved) toast('Application number mil gaya — case Bank Login stage par chala gaya.');
@@ -5852,13 +5919,20 @@ async function handleDpdFile(input) {
 /* ---------------- Payout / Khata (sirf MD) ---------------- */
 function casePayoutHtml(c) {
   var p = c.payout || {};
-  var grid = state.db.settings ? state.db.settings.payoutGrid : [];
-  var pct = p.pct != null && p.pct !== '' ? p.pct : gridPct(grid, c.bank, c.product);
+  var match = gridMatch(payoutGridRows(), c.bank, c.product, caseChannel(c), disbAmount(c));
+  var pct = p.pct != null && p.pct !== '' ? p.pct : (match ? match.pct : 0);
   var ready = pddReadyForPayout(c);
   return (ready ? '<div class="ok-box">PDD + OTC clear — ready for payout.</div>'
                 : '<div class="note-box">Note: PDD/OTC is not fully clear yet. Payout may be held.</div>') +
+    (match ? '<div class="note-box">Grid match: <b>' + esc(match.row.channel || '—') + '</b> • ' +
+      esc(match.row.bank || '') + (match.row.slab ? ' • ' + esc(match.row.slab) : '') +
+      (match.row.codeNo ? ' • Code No. ' + esc(match.row.codeNo) : '') +
+      ' • <b>' + esc(match.pct) + '%</b>' +
+      (match.row.month ? ' (' + esc(match.row.month) + ' structure)' : '') + '</div>'
+     : '<div class="warn-box">Is code/bank/product ka payout grid mein nahi mila — % haath se dalen ya Payout Grid mein row joden.</div>') +
     '<div class="form-grid">' +
     fld('po-disb', 'Disbursed amount (Rs.)', disbAmount(c), 'number') +
+    fld('po-channel', 'Code / DSA Channel', caseChannel(c)) +
     fld('po-pct', 'Payout % (from grid: ' + pct + '%)', pct, 'number') +
     fld('po-tds', 'TDS %', p.tdsPct != null ? p.tdsPct : 2, 'number') +
     sel('po-status', 'Payout sthiti', ['Pending', 'Invoice Bana', 'Mila', 'Ruka Hua'], p.status || 'Pending') +
@@ -5882,7 +5956,10 @@ async function savePayout(id) {
   if (!isAdmin()) { toast('Payout is visible to the MD only.'); return; }
   var c = findCase(id); if (!c) return;
   var calc = payoutCalc(num('po-disb'), num('po-pct'), num('po-tds'));
-  c.payout = { pct: num('po-pct'), tdsPct: num('po-tds'), gross: calc.gross, tds: calc.tds, net: calc.net,
+  var match2 = gridMatch(payoutGridRows(), c.bank, c.product, caseChannel(c), num('po-disb'));
+  c.payout = { channel: caseChannel(c), codeNo: match2 ? (match2.row.codeNo || '') : '',
+    gridBank: match2 ? (match2.row.bank || '') : '', slab: match2 ? (match2.row.slab || '') : '',
+    pct: num('po-pct'), tdsPct: num('po-tds'), gross: calc.gross, tds: calc.tds, net: calc.net,
     status: val('po-status'), invoiceNo: val('po-invoice'), invoiceDate: val('po-invdate'),
     paymentDate: val('po-paydate'), utr: val('po-utr'), followUpDate: val('po-follow'),
     note: val('po-note') };
@@ -5904,12 +5981,12 @@ function renderPayout() {
     statCard(rows.filter(function (c) { return c.payout && c.payout.status === 'Mila'; }).length, 'Payout received') +
     '</div>';
   if (!rows.length) return html + '<div class="empty" style="margin-top:12px">No disbursed cases yet.</div>';
-  return html + '<div class="card table-scroll" style="margin-top:12px"><table><tr><th>Case</th><th>Customer</th><th>Bank</th>' +
+  return html + '<div class="card table-scroll" style="margin-top:12px"><table><tr><th>Case</th><th>Customer</th><th>Bank</th><th>Code</th>' +
     '<th>Disbursed</th><th>%</th><th>Gross</th><th>TDS</th><th>Net</th><th>Sthiti</th><th>PDD/OTC</th><th></th></tr>' +
     rows.map(function (c) {
       var p = c.payout || {};
       return '<tr><td><b>' + esc(c.id) + '</b></td><td>' + esc(c.customerName) + '</td><td>' + esc(c.bank || '—') + '</td>' +
-        '<td>' + fmtRsShort(disbAmount(c)) + '</td><td>' + esc(p.pct != null ? p.pct + '%' : '—') + '</td>' +
+        '<td>' + esc(caseChannel(c)) + '</td><td>' + fmtRsShort(disbAmount(c)) + '</td><td>' + esc(p.pct != null ? p.pct + '%' : '—') + '</td>' +
         '<td>' + fmtRsShort(p.gross) + '</td><td>' + fmtRsShort(p.tds) + '</td><td><b>' + fmtRsShort(p.net) + '</b></td>' +
         '<td><span class="badge ' + (p.status === 'Mila' ? '' : 'amber') + '">' + esc(p.status || 'Hisaab nahi laga') + '</span></td>' +
         '<td>' + (pddReadyForPayout(c) ? '<span class="badge">Taiyaar</span>' : '<span class="badge amber">Pending</span>') + '</td>' +
@@ -5927,42 +6004,93 @@ async function saveSettings(action, detail) {
 }
 function renderGrid() {
   if (!isAdmin()) return '<div class="empty">Payout Grid is visible to the MD only.</div>';
-  var grid = (state.db.settings && state.db.settings.payoutGrid) || [];
-  var html = '<div class="row between"><h2>Payout Grid</h2>' +
+  var grid = payoutGridRows().filter(function (g) { return !g.deleted; });
+  var f = state.filters.grid || (state.filters.grid = { channel: '', product: '', q: '' });
+  var products = [];
+  grid.forEach(function (g) { if (g.product && products.indexOf(g.product) === -1) products.push(g.product); });
+  products.sort();
+  var rows = grid.filter(function (g) {
+    if (f.channel && g.channel !== f.channel) return false;
+    if (f.product && g.product !== f.product) return false;
+    if (f.q && (g.bank + ' ' + g.codeNo + ' ' + g.slab).toLowerCase().indexOf(f.q.toLowerCase()) === -1) return false;
+    return true;
+  });
+  var counts = {};
+  grid.forEach(function (g) { counts[g.channel || '—'] = (counts[g.channel || '—'] || 0) + 1; });
+  var html = '<div class="row between"><h2>Payout Grid (MD only)</h2>' +
     '<button class="btn" onclick="openGridForm()">+ Grid Row Add</button></div>' +
-    '<p class="muted">Payout % by Bank × Product. This % applies automatically to case payouts. Changing the grid does not change old cases.</p>';
-  if (!grid.length) return html + '<div class="empty">Grid is empty. Add bank-wise payout %.</div>';
-  return html + '<div class="card table-scroll"><table><tr><th>Bank</th><th>Product</th><th>Payout %</th><th>Note</th><th></th></tr>' +
-    grid.map(function (g, i) {
-      return '<tr><td>' + esc(g.bank || 'Sab Bank') + '</td><td>' + esc(g.product || 'Sab Product') + '</td>' +
-        '<td><b>' + esc(g.pct) + '%</b></td><td>' + esc(g.note || '') + '</td>' +
-        '<td><div class="row"><button class="btn small secondary" onclick="openGridForm(' + i + ')">Edit</button>' +
-        '<button class="btn small danger" onclick="confirmDelete(\'Grid row\',\'deleteGridRow\',\'\', ' + i + ')">Delete</button></div></td></tr>';
-    }).join('') + '</table></div>';
+    '<p class="muted">Code-wise payout structure — Star Power / Finwizz November 2026, Kuwy December 2026. ' +
+    'Wasurekha, Urban Money, Girnar aur RC Limit ke % yahan joden. Staff/DSA ko ye % kabhi nahi dikhta, ' +
+    'unhe sirf code ka naam dikhta hai. Nayi mahine ki structure aaye to row edit karke month badal den.</p>' +
+    '<div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
+    CODE_CHANNELS.map(function (ch) {
+      return '<span class="badge' + (counts[ch] ? '' : ' amber') + '">' + esc(ch) + ': ' + (counts[ch] || 0) + '</span>';
+    }).join('') + '</div>' +
+    '<div class="form-grid" style="margin-bottom:10px">' +
+    sel('gf-channel', 'Code / Channel', [['', 'Sab Code']].concat(CODE_CHANNELS), f.channel) +
+    sel('gf-product', 'Product', [['', 'Sab Product']].concat(products), f.product) +
+    fld('gf-q', 'Bank / code search', f.q) + '</div>' +
+    '<p class="muted small">' + rows.length + ' row' + (rows.length > 300 ? ' (pehli 300 dikh rahi hain — filter lagayen)' : '') + '</p>';
+  if (!rows.length) return html + '<div class="empty">Is filter mein koi row nahi hai.</div>';
+  return html + '<div class="card table-scroll"><table><tr><th>Code</th><th>Bank / Variant</th><th>Product</th>' +
+    '<th>Slab / Shart</th><th>Code No.</th><th>Payout %</th><th>Month</th><th></th></tr>' +
+    rows.slice(0, 300).map(function (g) {
+      return '<tr><td><b>' + esc(g.channel || '—') + '</b></td><td>' + esc(g.bank || 'Sab Bank') + '</td>' +
+        '<td>' + esc(g.product || 'Sab Product') + '</td><td>' + esc(g.slab || '') + '</td>' +
+        '<td>' + esc(g.codeNo || '') + '</td>' +
+        '<td><b>' + (g.pct != null && g.pct !== '' ? esc(g.pct) + '%' : esc(g.pctText || '—')) + '</b></td>' +
+        '<td>' + esc(g.month || '') + '</td>' +
+        '<td><div class="row"><button class="btn small secondary" onclick="openGridForm(\'' + escJs(g.id) + '\')">Edit</button>' +
+        '<button class="btn small danger" onclick="deleteGridRow(\'' + escJs(g.id) + '\')">Delete</button></div></td></tr>';
+    }).join('') + '</table></div>' +
+    '<script>document.getElementById("gf-channel").onchange=function(){state.filters.grid.channel=this.value;renderSection();};' +
+    'document.getElementById("gf-product").onchange=function(){state.filters.grid.product=this.value;renderSection();};' +
+    'document.getElementById("gf-q").oninput=function(){state.filters.grid.q=this.value;' +
+    'clearTimeout(window._gfT);window._gfT=setTimeout(renderSection,350);};<\/script>';
 }
-function openGridForm(idx) {
-  var grid = (state.db.settings && state.db.settings.payoutGrid) || [];
-  var g = idx != null && grid[idx] ? grid[idx] : {};
-  openModal(modalHead(idx != null ? 'Grid Row Edit' : 'Grid Row Add') + '<div class="form-grid">' +
-    sel('gr-bank', 'Bank', [['', 'Sab Bank']].concat(BANKS), g.bank || '') +
+function openGridForm(id) {
+  var g = payoutGridRows().filter(function (r) { return String(r.id) === String(id); })[0] || {};
+  openModal(modalHead(id ? 'Grid Row Edit' : 'Grid Row Add') + '<div class="form-grid">' +
+    sel('gr-channel', 'Code / Channel', CODE_CHANNELS, g.channel || 'Wasurekha') +
+    fld('gr-bank', 'Bank / Variant naam', g.bank || '') +
     sel('gr-product', 'Product', [['', 'Sab Product']].concat(PRODUCTS), g.product || '') +
-    fld('gr-pct', 'Payout %', g.pct || '', 'number') +
-    fld('gr-note', 'Note', g.note || '') + '</div>' +
+    fld('gr-slab', 'Slab / Shart', g.slab || '') +
+    fld('gr-codeno', 'Code No. (DSA code)', g.codeNo || '') +
+    fld('gr-pct', 'Payout %', g.pct != null ? g.pct : '', 'number') +
+    fld('gr-pcttext', 'Payout shart (agar % nahi, jaise 85% of PF)', g.pctText || '') +
+    fld('gr-month', 'Structure month (YYYY-MM)', g.month || todayIso().slice(0, 7)) +
+    fld('gr-min', 'Slab min amount (Rs., khaali = koi seema nahi)', g.minAmt || '', 'number') +
+    fld('gr-max', 'Slab max amount (Rs., khaali = koi seema nahi)', g.maxAmt || '', 'number') +
+    txt('gr-note', 'Note / shartein', g.note || '', true) + '</div>' +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveGridForm(' +
-    (idx == null ? 'null' : idx) + ')">Save</button>' +
+    (id ? '\'' + escJs(id) + '\'' : 'null') + ')">Save</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
 }
-async function saveGridForm(idx) {
-  if (!state.db.settings) state.db.settings = { payoutGrid: [], business: {}, invoices: [] };
-  var rec = { bank: val('gr-bank'), product: val('gr-product'), pct: num('gr-pct'), note: val('gr-note') };
-  if (idx == null) state.db.settings.payoutGrid.push(rec);
-  else state.db.settings.payoutGrid[idx] = rec;
+async function saveGridForm(id) {
+  if (!isAdmin()) { toast('Payout Grid is visible to the MD only.'); return; }
+  if (!Array.isArray(state.db.payoutGrid)) state.db.payoutGrid = [];
+  var rec = { id: id && String(id).indexOf('legacy') !== 0 ? id : 'pg' + Date.now(),
+    channel: val('gr-channel'), bank: val('gr-bank'), product: val('gr-product'),
+    slab: val('gr-slab'), codeNo: val('gr-codeno'),
+    pct: val('gr-pct') === '' ? null : num('gr-pct'), pctText: val('gr-pcttext'),
+    month: val('gr-month'), minAmt: num('gr-min'), maxAmt: num('gr-max'),
+    note: val('gr-note'), version: 1 };
+  var old = state.db.payoutGrid.filter(function (r) { return String(r.id) === String(rec.id); })[0];
+  if (old) { rec.version = (Number(old.version) || 0) + 1; Object.assign(old, rec); }
+  else state.db.payoutGrid.push(rec);
   closeModal();
-  await saveSettings('Payout grid badla', (rec.bank || 'Sab') + ' • ' + (rec.product || 'Sab') + ' • ' + rec.pct + '%');
+  await persist({ payoutGrid: [rec] }, 'Payout grid badla',
+    rec.channel + ' • ' + rec.bank + ' • ' + rec.product + ' • ' + (rec.pct != null ? rec.pct + '%' : rec.pctText));
+  renderSection();
 }
-async function deleteGridRow(_id, idx) {
-  state.db.settings.payoutGrid.splice(idx, 1);
-  await saveSettings('Payout grid row delete', '');
+async function deleteGridRow(id) {
+  if (!confirm('Ye grid row delete karen?')) return;
+  var rec = state.db.payoutGrid.filter(function (r) { return String(r.id) === String(id); })[0];
+  if (!rec) { toast('Purani (legacy) row yahan se delete nahi hogi.'); return; }
+  rec.deleted = true; rec.version = (Number(rec.version) || 0) + 1;
+  state.db.payoutGrid = state.db.payoutGrid.filter(function (r) { return r !== rec; });
+  await persist({ payoutGrid: [rec] }, 'Payout grid row delete', rec.channel + ' • ' + rec.bank);
+  renderSection();
 }
 function renderBusiness() {
   if (!isAdmin()) return '<div class="empty">Business Details are visible to the MD only.</div>';
@@ -6000,38 +6128,45 @@ function renderInvoice() {
   var byBank = {};
   monthCases.forEach(function (c) {
     var bank = c.bank || 'Bank not selected';
-    if (!byBank[bank]) byBank[bank] = { disbursed: 0, payout: 0, count: 0 };
-    byBank[bank].disbursed += disbAmount(c);
-    byBank[bank].payout += Number((c.payout || {}).gross || 0);
-    byBank[bank].count++;
+    var channel = caseChannel(c);
+    var key = channel + '|' + bank;
+    if (!byBank[key]) byBank[key] = { bank: bank, channel: channel, disbursed: 0, payout: 0, count: 0, estimated: 0 };
+    var exp = expectedPayout(c);
+    byBank[key].disbursed += disbAmount(c);
+    byBank[key].payout += exp.gross;
+    if (!exp.saved && exp.gross) byBank[key].estimated++;
+    byBank[key].count++;
   });
   var invoices = (state.db.settings && state.db.settings.invoices) || [];
   var html = '<div class="row between"><h2>GST Invoice</h2>' +
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.filters.invoiceMonth=this.value;renderSection()"></div>' +
     (open ? '<div class="ok-box">Invoice window is open — invoices are created between the <b>2nd and 10th</b> of every month.</div>'
           : '<div class="warn-box">Invoice window is closed. Invoices can be created only between the <b>2nd and 10th</b> of the month. You can view the calculation now and create the invoice in that window.</div>') +
-    '<h3>Bank-wise calculation for the month (' + esc(ym) + ')</h3>';
+    '<h3>Code + Bank-wise calculation for the month (' + esc(ym) + ')</h3>';
   var banks = Object.keys(byBank);
   if (!banks.length) html += '<div class="empty">No disbursed cases this month.</div>';
   else {
-    html += '<div class="card table-scroll"><table><tr><th>Bank</th><th>Case</th><th>Disbursed</th><th>Payout (Gross)</th>' +
+    html += '<div class="card table-scroll"><table><tr><th>Code</th><th>Bank</th><th>Case</th><th>Disbursed</th><th>Expected Payout (Gross)</th>' +
       '<th>GST 18%</th><th>Total</th><th>TDS 2%</th><th>Net Payable</th><th></th></tr>' +
-      banks.map(function (bank) {
-        var calc = gstInvoiceCalc(byBank[bank].payout, 18, 2);
-        return '<tr><td>' + esc(bank) + '</td><td>' + byBank[bank].count + '</td>' +
-          '<td>' + fmtRsShort(byBank[bank].disbursed) + '</td><td>' + fmtRs(calc.base) + '</td>' +
+      banks.map(function (key) {
+        var g = byBank[key];
+        var calc = gstInvoiceCalc(g.payout, 18, 2);
+        return '<tr><td><b>' + esc(g.channel) + '</b></td><td>' + esc(g.bank) + '</td><td>' + g.count + '</td>' +
+          '<td>' + fmtRsShort(g.disbursed) + '</td><td>' + fmtRs(calc.base) +
+          (g.estimated ? ' <span class="badge amber">andaaz ' + g.estimated + '</span>' : '') + '</td>' +
           '<td>' + fmtRs(calc.gst) + '</td><td>' + fmtRs(calc.total) + '</td><td>' + fmtRs(calc.tds) + '</td>' +
           '<td><b>' + fmtRs(calc.netPayable) + '</b></td>' +
-          '<td><button class="btn small" onclick="createInvoice(\'' + escJs(bank) + '\',\'' + escJs(ym) + '\')">Create Invoice</button></td></tr>';
+          '<td><button class="btn small" onclick="createInvoice(\'' + escJs(g.bank) + '\',\'' + escJs(ym) + '\',\'' + escJs(g.channel) + '\')">Create Invoice</button></td></tr>';
       }).join('') + '</table></div>' +
-      '<p class="muted small">Payout gross comes from the case Payout section. Cases without a payout calculation will show 0 — calculate payout first.</p>';
+      '<p class="muted small">Expected payout case ke code + bank + product ke grid % se banta hai. ' +
+      'Jis case ka payout save hai wahi rakam aati hai; baaki par grid ka andaaz (andaaz badge).</p>';
   }
   html += '<h3 style="margin-top:16px">Created Invoices</h3>';
   if (!invoices.length) html += '<div class="empty">No invoices created yet.</div>';
   else html += invoices.map(function (inv, i) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(inv.number) + '</b> • ' + esc(inv.bank) +
       ' <span class="badge ' + (inv.status === 'Mila' ? '' : 'amber') + '">' + esc(inv.status || 'Pending') + '</span>' +
-      '<div class="muted small">' + esc(inv.date) + ' • Month ' + esc(inv.month) + ' • Total ' + fmtRs(inv.total) +
+      '<div class="muted small">' + esc(inv.date) + ' • Code: ' + esc(inv.channel || 'Wasurekha') + ' • Month ' + esc(inv.month) + ' • Total ' + fmtRs(inv.total) +
       ' • Net payable ' + fmtRs(inv.netPayable) +
       (inv.paymentDate ? ' • Paid on: ' + esc(inv.paymentDate) : '') +
       (inv.query ? ' • Query: ' + esc(inv.query) : '') + '</div></div>' +
@@ -6042,25 +6177,26 @@ function renderInvoice() {
   }).join('');
   return html;
 }
-async function createInvoice(bank, ym) {
+async function createInvoice(bank, ym, channel) {
   if (!invoiceWindowOpen() &&
       !confirm('The invoice window (2nd–10th) is closed. Create the invoice anyway?')) return;
   var monthCases = visibleCases().filter(function (c) {
-    return inMonth(disbDate(c), ym) && disbAmount(c) > 0 && (c.bank || 'Bank not selected') === bank;
+    return inMonth(disbDate(c), ym) && disbAmount(c) > 0 &&
+      (c.bank || 'Bank not selected') === bank && caseChannel(c) === (channel || 'Wasurekha');
   });
-  var payoutGross = monthCases.reduce(function (s, c) { return s + Number((c.payout || {}).gross || 0); }, 0);
+  var payoutGross = monthCases.reduce(function (s, c) { return s + expectedPayout(c).gross; }, 0);
   var calc = gstInvoiceCalc(payoutGross, 18, 2);
   if (!state.db.settings) state.db.settings = { payoutGrid: [], business: {}, invoices: [] };
   if (!Array.isArray(state.db.settings.invoices)) state.db.settings.invoices = [];
   var number = 'WSH/INV/' + ym.replace('-', '') + '/' + String(state.db.settings.invoices.length + 1).padStart(3, '0');
   state.db.settings.invoices.unshift({
-    number: number, bank: bank, month: ym, date: todayIso(),
+    number: number, bank: bank, channel: channel || 'Wasurekha', month: ym, date: todayIso(),
     disbursed: monthCases.reduce(function (s, c) { return s + disbAmount(c); }, 0),
     base: calc.base, gst: calc.gst, cgst: calc.cgst, sgst: calc.sgst,
     total: calc.total, tds: calc.tds, netPayable: calc.netPayable,
     status: 'Pending', paymentDate: '', query: '', caseIds: monthCases.map(function (c) { return c.id; })
   });
-  await saveSettings('GST invoice bana', number + ' • ' + bank + ' • ' + fmtRs(calc.total));
+  await saveSettings('GST invoice bana', number + ' • ' + (channel || 'Wasurekha') + ' • ' + bank + ' • ' + fmtRs(calc.total));
   toast('Invoice ' + number + ' created. Saving...');
 }
 function openInvoiceForm(idx) {
@@ -6117,9 +6253,9 @@ function invoiceHtml(inv, b) {
     'Invoice No: <b>' + esc(inv.number) + '</b><br>Date: ' + esc(inv.date) +
     '<br>Period: ' + esc(inv.month) + '</div></div></div>' +
     '<div class="inv-bill"><div class="inv-small" style="color:#64748b;font-weight:700">BILLED TO</div>' +
-    '<b>' + esc(inv.bank) + '</b></div>' +
+    '<b>' + esc(inv.channel || 'Wasurekha') + '</b> — ' + esc(inv.bank) + '</div>' +
     '<table><tr><th style="width:70%">Description</th><th class="r">Amount</th></tr>' +
-    row('Loan sourcing commission' + (inv.disbursed ? ' (on disbursement of ' + fmtRs(inv.disbursed) + ')' : ''), fmtRs(inv.base)) +
+    row('Loan sourcing commission — Code: ' + esc(inv.channel || 'Wasurekha') + ' / ' + esc(inv.bank) + (inv.disbursed ? ' (on disbursement of ' + fmtRs(inv.disbursed) + ')' : ''), fmtRs(inv.base)) +
     row('CGST @ 9%', fmtRs(inv.cgst)) +
     row('SGST @ 9%', fmtRs(inv.sgst)) +
     row('Total', fmtRs(inv.total), true) +
