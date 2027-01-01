@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-01-shrutika-telecaller-leads-v29'
+  APP_VERSION: '2027-01-01-lead-telecaller-name-v30'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2569,6 +2569,10 @@ function sanctionAmount(c) {
    koi call list nahi hai. Call telecaller ke SIM se lagti hai. */
 var DIALER_TELECALLER_IDS = ['KRUSHNAI07', 'NEHA12', 'POONAM27',
   'PRAGATI14', 'SAYALI17', 'SHABANA18'];
+var DIALER_TELECALLER_NAMES = { KRUSHNAI07: 'Krushnai Dhote',
+  NEHA12: 'Neha Paleja', POONAM27: 'Poonam Wankhade',
+  PRAGATI14: 'Pragati Shirke', SAYALI17: 'Sayali Thakare',
+  SHABANA18: 'Shabana Saudagar' };
 /* Rahul Sule (MD ke bhai, Sales) telecaller NAHI hai
    (user, 2026-12-31 sudhaar): Auto Dialer mein use sirf
    VIEW milega — sab telecaller ki report, ticker aur
@@ -4186,7 +4190,9 @@ function renderLeads() {
     if (f.leadDept !== 'All' && leadDept(l) !== f.leadDept) return false;
     if (f.leadQ) {
       var q = f.leadQ.toLowerCase();
-      var hay = (l.name + ' ' + l.phone + ' ' + (l.product || '') + ' ' + (l.city || '')).toLowerCase();
+      var sender = leadSenderInfo(l);
+      var hay = (l.name + ' ' + l.phone + ' ' + (l.product || '') + ' ' + (l.city || '') +
+        ' ' + (sender ? sender.name : '') + ' ' + (l.createdByName || '')).toLowerCase();
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
@@ -4197,7 +4203,7 @@ function renderLeads() {
     '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">' + (isPartner() ? 'My Leads' : 'All Leads') + ' (' + all.length + ')</button>' +
     '<button class="' + (state.leadView === 'mine' ? 'active' : '') + '" onclick="state.leadView=\'mine\';renderSection()">Added by Me (' + myDaliLeads().length + ')</button></div>';
   html += '<div class="filters">' +
-    '<div><label>Search (name/mobile)</label><input id="lead-search" value="' + esc(f.leadQ) + '" oninput="debouncedSearchRender(\'leadQ\',this.value,\'lead-search\')"></div>' +
+    '<div><label>Search (name/mobile/telecaller)</label><input id="lead-search" value="' + esc(f.leadQ) + '" oninput="debouncedSearchRender(\'leadQ\',this.value,\'lead-search\')"></div>' +
     '<div><label>Status</label><select onchange="state.filters.leadStatus=this.value;renderSection()">' +
       ['All'].concat(LEAD_STATUSES).map(function (s) {
         return '<option' + (f.leadStatus === s ? ' selected' : '') + '>' + esc(s) + '</option>';
@@ -4212,6 +4218,43 @@ function renderLeads() {
   html += list.map(leadCard).join('');
   return html;
 }
+/* Lead kisne bheji/banayi — naam card ke upar saaf badge mein.
+   Purani lead mein createdByName khaali ho to staff ID/roster se
+   naam bharo; Auto Dialer lead mein assigned telecaller hi
+   bhejne wali hai. Naam sach mein na ho to jhootha naam nahi,
+   'Name not recorded' saaf likho (user, 2027-01-01). */
+function leadSenderInfo(l) {
+  var creatorId = String((l && l.createdById) || '');
+  var creator = state.db.staff.filter(function (x) {
+    return String(x.id) === creatorId;
+  })[0] || null;
+  var name = String((l && l.createdByName) || '').trim() ||
+    (creator && creator.name) ||
+    DIALER_TELECALLER_NAMES[creatorId.toUpperCase()] || '';
+  var fromDialer = String((l && l.source) || '') === 'Auto Dialer';
+  if (!name && fromDialer) {
+    var assignedId = String((l && l.assignedStaffId) || '');
+    var assigned = state.db.staff.filter(function (x) {
+      return String(x.id) === assignedId;
+    })[0] || null;
+    name = (assigned && assigned.name) ||
+      DIALER_TELECALLER_NAMES[assignedId.toUpperCase()] || '';
+  }
+  if (!name) name = String((l && l.partnerName) || '').trim();
+  var isTelecaller = fromDialer ||
+    DIALER_TELECALLER_IDS.indexOf(creatorId.toUpperCase()) !== -1 ||
+    !!(creator && normalizeDept(creator.dept) === 'Telecaller');
+  if (!name && !isTelecaller && leadDept(l) !== 'Telecaller') return null;
+  return { name: name || 'Name not recorded',
+           label: isTelecaller || leadDept(l) === 'Telecaller'
+             ? 'Telecaller' : 'Added by' };
+}
+function leadSenderBadgeHtml(l) {
+  var info = leadSenderInfo(l);
+  if (!info) return '';
+  return ' <span class="badge" style="background:#701a08;color:#fff">' +
+    '📞 ' + esc(info.label) + ': ' + esc(info.name) + '</span>';
+}
 function leadCard(l) {
   var dept = leadDept(l);
   var staffOpts = '<option value="">Assign to...</option>' + state.db.staff
@@ -4223,6 +4266,7 @@ function leadCard(l) {
   return '<div class="lead-card"><div class="row between"><div><b>' + esc(l.name) + '</b> ' +
     '<span class="badge navy">' + esc(dept || 'No department') + '</span> ' +
     '<span class="badge ' + (l.status === 'New' ? 'amber' : '') + '">' + esc(l.status || 'New') + '</span>' +
+    leadSenderBadgeHtml(l) +
     tatBadgeHtml(buildFile(l, caseForLead(l), Date.now()) || { closed: true }) +
     (l.cibil ? ' <span class="badge ' + (l.cibil >= 750 ? '' : l.cibil >= 650 ? 'amber' : 'red') +
       '">CIBIL ' + esc(l.cibil) + '</span>' : '') +
@@ -4231,7 +4275,7 @@ function leadCard(l) {
     (l.amount ? ' • ' + esc(fmtRs(l.amount)) : '') +
     (l.cibil ? ' • CIBIL ' + esc(l.cibil) : ' • CIBIL —') +
     (l.source ? ' • ' + esc(l.source) : '') +
-    (l.createdByName ? ' • Added by: ' + esc(l.createdByName) : '') + '</div>' +
+    '</div>' +
     (l.note ? '<div class="small">' + esc(l.note) + '</div>' : '') + '</div>' +
     '<div class="row">' + waBtn(l.phone) + callBtn(l.phone) + '</div></div>' +
     '<div class="lead-actions">' +
@@ -4792,7 +4836,9 @@ function pendingDashHtml() {
       '<span class="badge grey">' + esc(f.dept || '') + '</span>' + tatBadgeHtml(f) + '</span></div>' +
       '<div class="muted small">' + esc(f.product) + ' • Stage: ' +
       esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) + ' • Staff: ' +
-      esc(staffName(f.staffId) || f.createdByName || '—') + ' • ' + ageLabel(f) + '</div>' +
+      esc((f.lead && leadSenderInfo(f.lead)
+        ? leadSenderInfo(f.lead).label + ': ' + leadSenderInfo(f.lead).name
+        : staffName(f.staffId) || f.createdByName || '—')) + ' • ' + ageLabel(f) + '</div>' +
       (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
       tatBarHtml(f) + dayStripHtml(f, now) + lastJustHtml(f) +
       '<div class="row" style="margin-top:8px">' + fileOpenBtn(f) + waBtn(f.phone) + callBtn(f.phone) + '</div></div>';
@@ -4827,7 +4873,10 @@ function todayFilesHtml() {
       (f.needsPopup ? '<span class="badge red">Pending</span>' : '') + tatBadgeHtml(f) + '</span></div>' +
       '<div class="muted small">' + esc(f.product) + ' • ' + esc(f.dept || '') + ' • Stage: ' +
       esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) +
-      (isAdmin() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
+      (f.lead && leadSenderInfo(f.lead)
+        ? ' • ' + esc(leadSenderInfo(f.lead).label) + ': <b>' +
+          esc(leadSenderInfo(f.lead).name) + '</b>'
+        : isAdmin() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
       '<div class="small" style="font-weight:900;color:#701a08;margin-top:4px">Today’s work: ' +
       esc(plan(f)) + '</div>' +
       (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
