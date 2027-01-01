@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2026-12-31-code-payout-v25'
+  APP_VERSION: '2027-01-01-calendar-disb-email-v26'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -4340,7 +4340,28 @@ function tatPlan(product) {
           [3, 3, 'Sanction'], [4, 4, 'Disbursement']];
 }
 function dayStart(d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-function isWorkingDay(d) { return d.getDay() !== 0; } /* Ravivaar chhodkar */
+/* Bank holiday calendar (Maharashtra, 2027-01-01 se):
+   Ravivaar + dusra/chautha Shanivaar bank band rehta hai
+   (RBI niyam, har mahine apne aap), aur neeche wali tareekhon
+   par bhi. Bank band din TAT mein nahi gina jayega, isliye
+   9, 23, 26 January 2027 ko staff ko justification nahi dena
+   padega. Nayi chhutti aaye to is list mein tareekh jod dein. */
+var BANK_HOLIDAYS = {
+  '2027-01-26': 'Republic Day'
+};
+function bankHolidayName(d) {
+  var k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
+          '-' + String(d.getDate()).padStart(2, '0');
+  if (BANK_HOLIDAYS[k]) return BANK_HOLIDAYS[k];
+  if (d.getDay() === 0) return 'Sunday';
+  if (d.getDay() === 6) {
+    var nth = Math.ceil(d.getDate() / 7);
+    if (nth === 2) return 'Second Saturday (bank closed)';
+    if (nth === 4) return 'Fourth Saturday (bank closed)';
+  }
+  return '';
+}
+function isWorkingDay(d) { return !bankHolidayName(d); }
 function addDays(d, n) { var x = dayStart(d); x.setDate(x.getDate() + n); return x; }
 function tatDeadline(createdMs, tat) {
   var start = dayStart(createdMs);
@@ -4583,7 +4604,7 @@ function checkPendingPopup(force) {
   var modal = $('modal-bg');
   if (!force && modal && modal.classList.contains('open')) return;
   if (!force && document.hidden) return;
-  if (!force && new Date().getDay() === 0) return; /* Ravivaar chhutti */
+  if (!force && !isWorkingDay(new Date())) return; /* Bank band din popup nahi */
   var now = Date.now(), snooze = pendingSnoozeMap();
   var list = myPendingFiles(now).filter(function (f) {
     if (force) return true;
@@ -4905,6 +4926,7 @@ function openCaseForm(id, asDraft, fromLead) {
     '<div class="form-grid">' +
     fld('cf-name', 'Customer name *', c ? c.customerName : lead ? lead.name : '') +
     fld('cf-phone', 'Mobile number', c ? c.phone : lead ? lead.phone : '', 'tel') +
+    fld('cf-email', 'Customer email', c ? c.customerEmail : lead ? lead.email : '', 'email') +
     sel('cf-product', 'Product', PRODUCTS, product) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
     sel('cf-channel', 'Code / DSA Channel', CODE_CHANNELS, c ? caseChannel(c) : 'Wasurekha') +
@@ -4967,6 +4989,7 @@ async function saveCaseForm(id, asDraft, fromLead) {
   var oldStage = canonicalStage(c.stage);
   c.customerName = name || 'Draft Case';
   c.phone = mobile10(val('cf-phone')) || val('cf-phone');
+  c.customerEmail = val('cf-email');
   c.product = val('cf-product');
   c.bank = val('cf-bank');
   c.codeChannel = val('cf-channel') || 'Wasurekha';
@@ -5472,6 +5495,7 @@ function caseDisbHtml(c) {
       (d.holdReason ? ' • Reason: ' + esc(d.holdReason) : '') +
       (d.releaseDate ? ' • Expected date: ' + esc(d.releaseDate) : '') + '</div>' : '') +
     '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDisbursement(\'' + escJs(c.id) + '\')">Save</button></div>' +
+    disbEmailSectionHtml(c) +
     '<h3 style="margin-top:18px">Upload DO</h3>' +
     '<p class="muted small">Enter DO details here. If the actual file (photo/PDF) came from the bank/WhatsApp, note its name — only the record is stored.</p>' +
     (dos || '<div class="empty">No DO records yet.</div>') +
@@ -5501,6 +5525,11 @@ async function saveDisbursement(id) {
   }
   await saveCase(c, 'Disbursement detail', c.id + ' • ' + fmtRs(c.disbursement.disbursedAmount));
   openCaseDetail(id, 'disb');
+  /* Used Car disbursement par confirmation email screen khud
+     khule (ek baar, jab tak bheja/pending na ho). */
+  if (isUsedCarCase(c) && isActuallyDisbursed(c) && !c.disbEmail && !isPartner()) {
+    openDisbEmailForm(id); return;
+  }
   if (disbStageHeld) toast('Disbursement detail save ho gaya, lekin stage step by step badlega — pehle Sanction stage tak le jayen.');
 }
 function openDoForm(caseId, idx) {
@@ -5531,6 +5560,295 @@ async function deleteDo(caseId, idx) {
   c.doUploads.splice(idx, 1);
   await saveCase(c, 'DO record delete', c.id);
   openCaseDetail(caseId, 'disb');
+}
+
+
+/* ---------------- Used Car disbursement confirmation email ----------------
+   Sirf Used Car Loan (user, 2027-01-01): Gaadi.com format mein
+   customer + DSA dono ko email, payment proof attach dono ko.
+   Confirm dabane par hi jata hai. Proof server ki alag table
+   mein save hota hai; email Apps Script (MailApp, zero-cost)
+   se jata hai. Email setup pending ho to proof+detail save
+   rehta hai aur "Dobara Bhejein" se phir try hota hai. */
+function isUsedCarCase(c) {
+  return String((c && c.product) || '').toLowerCase().indexOf('used car') !== -1;
+}
+function partnerRecord(code) {
+  return state.db.partners.filter(function (p) {
+    return String(p.code) === String(code || '');
+  })[0] || null;
+}
+function validEmailUi(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim()); }
+function maskAcctUi(v) {
+  var s = String(v || '').replace(/\s+/g, '');
+  if (!s) return '';
+  if (s.indexOf('••••') === 0) return s;
+  return s.length <= 4 ? '••••' + s : '••••••' + s.slice(-4);
+}
+function disbEmailSectionHtml(c) {
+  if (!isUsedCarCase(c) || isPartner()) return '';
+  var e = c.disbEmail || {};
+  var status = e.status === 'sent'
+    ? '<div class="ok-box"><b>Confirmation email bhej diya gaya</b>' +
+      (e.at ? ' • ' + esc(String(e.at).slice(0, 10)) : '') +
+      (e.to ? ' • ' + esc(e.to) : '') +
+      ((e.proofNames || []).length ? ' • Proof: ' + esc(e.proofNames.join(', ')) : '') + '</div>'
+    : e.status === 'pending'
+      ? '<div class="warn-box"><b>Email abhi pending hai</b> — payment proof aur detail save hai. ' +
+        esc(e.message || 'Email setup ke baad dobara bhejein.') +
+        '<div class="row" style="margin-top:8px">' +
+        '<button class="btn small" onclick="retryDisbEmail(\'' + escJs(c.id) + '\')">Email Dobara Bhejein</button></div></div>'
+      : '<div class="note-box">Used Car disbursement par customer + DSA dono ko confirmation email ' +
+        'payment proof attach karke bhejein.</div>';
+  return '<h3 style="margin-top:18px">Disbursement Confirmation Email (Used Car)</h3>' + status +
+    '<button class="btn" style="margin-top:10px" onclick="openDisbEmailForm(\'' + escJs(c.id) + '\')">' +
+    (e.status === 'sent' ? 'Confirmation Email Phir Bhejein' : 'Confirmation Email Bhejein') + '</button>';
+}
+function deTrancheRow(t, i) {
+  t = t || {};
+  var types = ['Delivery Dealer', 'Seller', 'Individual Buyer',
+               'Bank / Finance Co. (Refinance)', 'Third Party'];
+  var isCharge = /RC|Convenience/i.test(t.head || '');
+  return '<div class="list-item de-row"><b>' + esc(t.head || ('Tranche ' + (i + 1))) + '</b>' +
+    '<input type="hidden" data-k="head" value="' + esc(t.head || ('Tranche ' + (i + 1))) + '">' +
+    '<div class="form-grid">' +
+    (isCharge ? '' :
+      '<div><label>Payee Name</label><input data-k="payee" value="' + esc(t.payee || '') + '"></div>' +
+      '<div><label>Payee Type</label><select data-k="payeeType">' +
+      types.map(function (x) {
+        return '<option' + (x === t.payeeType ? ' selected' : '') + '>' + esc(x) + '</option>';
+      }).join('') + '</select></div>' +
+      '<div><label>Account No. (email mein masked)</label><input data-k="account" value="' + esc(t.account || '') + '"></div>' +
+      '<div><label>IFSC</label><input data-k="ifsc" value="' + esc(t.ifsc || '') + '"></div>') +
+    '<div><label>Amount (Rs.)</label><input data-k="amount" type="number" value="' + esc(t.amount || 0) + '"></div>' +
+    '<div><label>UTR / Remarks</label><input data-k="remarks" value="' + esc(t.remarks || '') + '"></div>' +
+    '</div></div>';
+}
+function deTranchesFromForm() {
+  return Array.prototype.slice.call(document.querySelectorAll('.de-row')).map(function (r) {
+    var o = {};
+    Array.prototype.slice.call(r.querySelectorAll('[data-k]')).forEach(function (el) {
+      o[el.getAttribute('data-k')] = el.value.trim();
+    });
+    o.amount = Number(String(o.amount || '').replace(/[^0-9.\-]/g, '')) || 0;
+    o.account = maskAcctUi(o.account);
+    return o;
+  });
+}
+function deDetailsFromForm(c) {
+  return {
+    loanRef: val('de-ref'), borrower: val('de-borrower'), bank: val('de-bank'),
+    loanAmount: num('de-loanamt'), disbursementDate: val('de-date'),
+    channel: val('de-channel'), dealerName: val('de-dealer'),
+    dealerAddress: val('de-dealeraddr'), vehicle: val('de-vehicle'),
+    vehicleYear: val('de-vyear'), regNo: val('de-regno'),
+    engineNo: val('de-engine'), chassisNo: val('de-chassis'),
+    hypothecation: val('de-hypo'), tranches: deTranchesFromForm()
+  };
+}
+function deBodyText(d) {
+  var lines = d.tranches.filter(function (t) { return t.amount > 0; }).map(function (t) {
+    var s = t.head + ': ' + fmtRs(t.amount);
+    if (t.payee) s += ' — ' + t.payee + (t.payeeType ? ' (' + t.payeeType + ')' : '');
+    if (t.account) s += ' | A/c ' + t.account + (t.ifsc ? ' | IFSC ' + t.ifsc : '');
+    if (t.remarks) s += ' | ' + t.remarks;
+    return s;
+  }).join('\n');
+  var total = d.tranches.reduce(function (s, t) { return s + t.amount; }, 0);
+  return 'Dear ' + d.borrower + ',\n\n' +
+    'We are pleased to confirm disbursement of your Used Car Loan.\n\n' +
+    'LOAN DETAILS\nLoan Ref. No.: ' + d.loanRef + '\nBank / Financier: ' + d.bank +
+    '\nLoan Amount: ' + fmtRs(d.loanAmount) + '\nDisbursement Date: ' + d.disbursementDate +
+    '\nChannel: ' + d.channel + '\n\n' +
+    'DEALER / SELLER\n' + d.dealerName + '\n' + d.dealerAddress + '\n\n' +
+    'VEHICLE DETAILS\n' + d.vehicle + (d.vehicleYear ? ' (' + d.vehicleYear + ')' : '') +
+    ' | Reg. No.: ' + d.regNo + '\nEngine No.: ' + d.engineNo +
+    ' | Chassis No.: ' + d.chassisNo + '\nHypothecation: ' + d.hypothecation + '\n\n' +
+    'PAYMENT DETAILS\n' + lines + '\nTotal: ' + fmtRs(total) + '\n\n' +
+    'Payment proof is attached with this email for your record.\n\n' +
+    'Important (PDD): Please hand over the original updated RC, Form 29/30/35, ' +
+    'insurance and NOC as applicable, for title transfer and hypothecation ' +
+    'endorsement in favour of the financier.\n\n' +
+    'Thank you for choosing Wasurekha Property & Loans.\n\nRegards,\n' +
+    'Wasurekha Property & Loans, Amravati\n8411908886 | 8600565332';
+}
+function deRefreshPreview(caseId) {
+  var c = findCase(caseId); if (!c || !$('de-preview')) return;
+  var d = deDetailsFromForm(c);
+  var total = d.tranches.reduce(function (s, t) { return s + t.amount; }, 0);
+  $('de-total').innerHTML = 'Payment total: <b>' + fmtRs(total) + '</b> • Loan Amount: <b>' +
+    fmtRs(d.loanAmount) + '</b> ' +
+    (total === d.loanAmount && total > 0
+      ? '<span class="badge">✓ Mil gaya</span>'
+      : '<span class="badge red">✗ Fark ' + fmtRs(Math.abs(d.loanAmount - total)) + '</span>');
+  $('de-subject').textContent = 'Used Car Loan Disbursement Confirmation — ' +
+    (d.regNo || c.id) + ' | Wasurekha Property & Loans';
+  $('de-preview').textContent = deBodyText(d);
+}
+function openDisbEmailForm(caseId) {
+  var c = findCase(caseId); if (!c) return;
+  if (!isUsedCarCase(c)) { toast('Ye email sirf Used Car Loan case ke liye hai.'); return; }
+  var d = c.usedCarDisb || {};
+  var disb = c.disbursement || {};
+  var partner = partnerRecord(c.partnerCode);
+  var tranches = (d.tranches && d.tranches.length) ? d.tranches : [
+    { head: 'Tranche 1', payeeType: 'Delivery Dealer', amount: 0 },
+    { head: 'RC / RTO Charges', amount: 0, remarks: 'Retained' },
+    { head: 'Convenience Fee', amount: 0 }
+  ];
+  var check = function (id, label, on) {
+    return '<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-top:10px">' +
+      '<input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') +
+      ' style="width:19px;height:19px"> ' + esc(label) + '</label>';
+  };
+  openModal(modalHead('Used Car Disbursement Confirmation — ' + c.id) +
+    '<p class="muted small">Customer + DSA dono ko email jayega, payment proof attach dono ko. ' +
+    '<b>Confirm dabane par hi jayega.</b> Account number email mein masked (sirf last 4) jayega.</p>' +
+    '<h3>1. Loan Details</h3><div class="form-grid">' +
+    fld('de-ref', 'Loan Ref. No. / LAN', d.loanRef || c.lan || '') +
+    fld('de-borrower', 'Borrower / Customer Name', d.borrower || c.customerName || '') +
+    fld('de-bank', 'Bank / Financier', d.bank || c.bank || '') +
+    fld('de-loanamt', 'Loan Amount (Rs.)', d.loanAmount || disb.disbursedAmount || c.disbursedAmount || c.amount || '', 'number') +
+    fld('de-date', 'Disbursement Date', d.disbursementDate || disb.date || c.disbursedDate || todayIso(), 'date') +
+    sel('de-channel', 'Code / Channel', CODE_CHANNELS, d.channel || caseChannel(c)) + '</div>' +
+    '<h3>2. Dealer / Seller Details</h3><div class="form-grid">' +
+    fld('de-dealer', 'Dealer / Seller Name', d.dealerName || '') +
+    fld('de-dealeraddr', 'Dealer Address', d.dealerAddress || '') + '</div>' +
+    '<h3>3. Vehicle Details</h3><div class="form-grid">' +
+    fld('de-vehicle', 'Make / Model', d.vehicle || '') +
+    fld('de-vyear', 'Model Year', d.vehicleYear || '') +
+    fld('de-regno', 'Registration No.', d.regNo || '') +
+    fld('de-engine', 'Engine No.', d.engineNo || '') +
+    fld('de-chassis', 'Chassis No.', d.chassisNo || '') +
+    fld('de-hypo', 'Hypothecation in favour of', d.hypothecation || d.bank || c.bank || '') + '</div>' +
+    '<h3>4. Payment Details — paisa kisko, kitna gaya</h3>' +
+    '<div id="de-tranches">' + tranches.map(deTrancheRow).join('') + '</div>' +
+    '<button class="btn small secondary" onclick="deAddTranche(\'' + escJs(c.id) + '\')">+ Ek Tranche Aur Jodein</button>' +
+    '<div id="de-total" class="note-box" style="margin-top:10px"></div>' +
+    '<h3>5. Payment Proof Upload *</h3>' +
+    '<div class="note-box">UTR / NEFT screenshot ya PDF (zyada se zyada 3 file). Photo phone se seedhi chalegi, ' +
+    'PDF 900 KB se chhoti ho. Bina proof email nahi jayega.' +
+    '<div style="margin-top:8px"><input type="file" id="de-proof" accept="image/*,application/pdf" multiple></div></div>' +
+    check('de-auth-cust', 'Customer authorization / undertaking mil gaya hai', false) +
+    check('de-auth-dealer', 'Dealer authorization + KYC / cancelled cheque mil gaya hai', false) +
+    '<h3>6. Kisko bhejna hai?</h3><div class="form-grid">' +
+    fld('de-cust-email', 'Customer email', c.customerEmail || '', 'email') +
+    fld('de-dsa-email', 'DSA email' + (partner ? ' — ' + partner.businessName + ' (' + partner.code + ')' : ''),
+        (partner && partner.email) || c.dsaEmail || '', 'email') + '</div>' +
+    check('de-cust-send', 'Customer ko email bhejein', true) +
+    check('de-cust-attach', 'Customer ko payment proof attach karein', true) +
+    check('de-dsa-send', 'DSA ko email bhejein', true) +
+    check('de-dsa-attach', 'DSA ko payment proof attach karein', true) +
+    '<h3>7. Email Preview</h3><div class="note-box"><b>Subject:</b> <span id="de-subject"></span>' +
+    '<pre id="de-preview" style="white-space:pre-wrap;font:inherit;margin:10px 0 0"></pre></div>' +
+    '<div class="row" style="margin-top:14px">' +
+    '<button class="btn" id="de-send-btn" onclick="sendDisbEmail(\'' + escJs(c.id) + '\')">Confirm — Email Bhejein</button>' +
+    '<button class="btn secondary" onclick="openCaseDetail(\'' + escJs(c.id) + '\',\'disb\')">Abhi Nahi — Baad Mein</button></div>');
+  var box = $('modal-box');
+  box.addEventListener('input', function () { deRefreshPreview(caseId); });
+  deRefreshPreview(caseId);
+}
+function deAddTranche(caseId) {
+  var wrap = $('de-tranches'); if (!wrap) return;
+  var n = wrap.querySelectorAll('.de-row').length + 1;
+  var div = document.createElement('div');
+  div.innerHTML = deTrancheRow({ head: 'Tranche ' + n, payeeType: 'Delivery Dealer', amount: 0 }, n - 1);
+  wrap.insertBefore(div.firstChild, wrap.children[wrap.children.length - 2] || null);
+  deRefreshPreview(caseId);
+}
+async function deProofPayload() {
+  var input = $('de-proof');
+  var files = input ? Array.prototype.slice.call(input.files || []) : [];
+  if (files.length > 3) throw new Error('Zyada se zyada 3 proof file bhejein.');
+  var out = [];
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i];
+    var isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    var isImage = /^image\//.test(f.type);
+    if (!isPdf && !isImage) throw new Error('Sirf photo ya PDF proof chalega: ' + f.name);
+    if (isPdf && f.size > 900000) throw new Error('PDF bahut badi hai (900 KB se chhoti ho): ' + f.name);
+    var dataUrl = isImage ? await shrinkImageDataUrl(f) : await readFileAsDataUrl(f);
+    if (dataUrl.length > 1250000) throw new Error('Proof file bahut badi hai: ' + f.name);
+    out.push({ fileName: f.name, mime: isPdf ? 'application/pdf' : 'image/jpeg', dataUrl: dataUrl });
+  }
+  return out;
+}
+async function applyDisbEmailResult(c, out, details, custEmail, dsaEmail) {
+  c.usedCarDisb = details;
+  c.customerEmail = custEmail || c.customerEmail || '';
+  c.dsaEmail = dsaEmail || c.dsaEmail || '';
+  c.disbEmail = {
+    status: out.status || (out.ok ? 'sent' : 'pending'),
+    at: out.at || new Date().toISOString(),
+    to: out.to || '', proofNames: out.proofNames || [],
+    message: out.message || ''
+  };
+  caseHistory(c, displayStage(c.stage),
+    c.disbEmail.status === 'sent'
+      ? 'Disbursement confirmation email bheja: ' + c.disbEmail.to
+      : 'Disbursement confirmation email pending: ' + (c.disbEmail.message || 'setup baki'));
+  await saveCase(c, 'Disbursement confirmation email', c.id + ' • ' + c.disbEmail.status);
+  var partner = partnerRecord(c.partnerCode);
+  if (partner && dsaEmail && partner.email !== dsaEmail) {
+    partner.email = dsaEmail;
+    await persist({ partners: [partner] }, 'DSA email save', partner.businessName + ' (' + partner.code + ')');
+  }
+}
+async function sendDisbEmail(caseId) {
+  var c = findCase(caseId); if (!c) return;
+  var details = deDetailsFromForm(c);
+  var total = details.tranches.reduce(function (s, t) { return s + t.amount; }, 0);
+  var custSend = $('de-cust-send').checked, dsaSend = $('de-dsa-send').checked;
+  var custEmail = val('de-cust-email'), dsaEmail = val('de-dsa-email');
+  if (!(details.loanAmount > 0) || total !== details.loanAmount) {
+    toast('Payment total Loan Amount se nahi mil raha — pehle tranche/charge theek karein.'); return;
+  }
+  if (!$('de-auth-cust').checked || !$('de-auth-dealer').checked) {
+    toast('Customer aur dealer authorization ke dono tick zaroori hain.'); return;
+  }
+  if (!custSend && !dsaSend) { toast('Kam se kam ek ko email bhejna chunen — Customer ya DSA.'); return; }
+  if (custSend && !validEmailUi(custEmail)) { toast('Customer ka sahi email bharein.'); return; }
+  if (dsaSend && !validEmailUi(dsaEmail)) { toast('DSA ka sahi email bharein.'); return; }
+  var btn = $('de-send-btn'); if (btn) btn.disabled = true;
+  try {
+    var proofs = await deProofPayload();
+    if (!proofs.length) { toast('Pehle payment proof upload karein — bina proof email nahi jayega.'); return; }
+    toast('Confirmation email bheja ja raha hai...');
+    var out = await postJson({
+      type: 'disbEmailSend', sessionToken: state.sessionToken, caseId: caseId,
+      details: details, proofs: proofs,
+      recipients: {
+        customer: { email: custEmail, send: custSend, attach: $('de-cust-attach').checked },
+        dsa: { email: dsaEmail, send: dsaSend, attach: $('de-dsa-attach').checked }
+      }
+    });
+    if (!out || (!out.ok && out.status !== 'pending')) {
+      toast('Email nahi gaya' + (out && out.message ? ' — ' + out.message : '') + '.');
+      return;
+    }
+    await applyDisbEmailResult(c, out, details, custEmail, dsaEmail);
+    openCaseDetail(caseId, 'disb');
+    toast(out.status === 'sent'
+      ? 'Confirmation email bhej diya gaya — ' + (out.to || '')
+      : 'Proof aur detail save ho gaya, email pending hai — ' + (out.message || ''));
+  } catch (e) {
+    toast(e && e.message ? e.message : 'Email nahi gaya — network check karke dobara try karen.');
+  } finally { if (btn) btn.disabled = false; }
+}
+async function retryDisbEmail(caseId) {
+  var c = findCase(caseId); if (!c) return;
+  toast('Email dobara bheja ja raha hai...');
+  try {
+    var out = await postJson({ type: 'disbEmailRetry', sessionToken: state.sessionToken, caseId: caseId });
+    if (!out || (!out.ok && out.status !== 'pending')) {
+      toast('Email nahi gaya' + (out && out.message ? ' — ' + out.message : '') + '.');
+      return;
+    }
+    await applyDisbEmailResult(c, out, c.usedCarDisb || {}, c.customerEmail || '', c.dsaEmail || '');
+    openCaseDetail(caseId, 'disb');
+    toast(out.status === 'sent' ? 'Confirmation email bhej diya gaya — ' + (out.to || '')
+      : 'Email abhi pending hai — ' + (out.message || ''));
+  } catch (e) { toast('Email nahi gaya — network check karke dobara try karen.'); }
 }
 
 /* ---------------- PDD / OTC ---------------- */
