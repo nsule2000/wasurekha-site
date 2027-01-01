@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-01-lead-telecaller-name-v30'
+  APP_VERSION: '2027-01-01-bank-executive-dept-v33'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -604,6 +604,9 @@ function hasUsedCarAccess(u) {
 function staffCanSeeDept(dept, u) {
   u = u || state.user;
   if (!u) return false;
+  if (typeof isBankExecutive === 'function' && isBankExecutive(u)) {
+    return normalizeDept(dept) === normalizeDept(u.dept);
+  }
   if (isCEO(u)) return true; /* CEO: saare department */
   if (dept && normalizeDept(dept) === normalizeDept(u.dept)) return true;
   return dept === 'Used Car Loan' && hasUsedCarAccess(u);
@@ -636,27 +639,55 @@ function isActuallyDisbursed(c) {
 }
 function stageIndex(s) { return STAGES.indexOf(canonicalStage(s)); }
 
-/* Product-wise document checklist */
-function docChecklist(product) {
-  var base = ['Aadhaar Card', 'PAN Card', 'Photo', 'Bank Statement (6 months)', 'Address Proof'];
+/* Document checklist: customer type ke hisab se alag list
+   (user, 2027-01-01) — Salaried (salary wale) aur Business
+   (self-employed) ki list alag, product ke kagaz upar se. */
+var CUSTOMER_TYPES = [['Salaried', 'Salaried (Salary wale)'], ['Business', 'Business (Self-Employed)']];
+function defaultCustomerType(product) {
+  var p = String(product || '').toLowerCase();
+  return (p.indexOf('business') !== -1 || p.indexOf('msme') !== -1) ? 'Business' : 'Salaried';
+}
+function customerTypeOf(c) {
+  if (c && (c.customerType === 'Salaried' || c.customerType === 'Business')) return c.customerType;
+  if (defaultCustomerType(c && c.product) === 'Business') return 'Business';
+  var docs = (c && Array.isArray(c.documents)) ? c.documents : [];
+  var biz = docs.some(function (d) {
+    return /gst|business proof|balance sheet/i.test(String(d.name || ''));
+  });
+  return biz ? 'Business' : 'Salaried';
+}
+function docChecklist(product, customerType) {
+  var type = (customerType === 'Business') ? 'Business' : 'Salaried';
+  var base = ['Aadhaar Card', 'PAN Card', 'Photo', 'Address Proof'];
+  var income = type === 'Business'
+    ? ['GST Certificate', 'ITR (2 years)', 'ITR Computation (2 years)',
+       'Balance Sheet & Profit/Loss (2 years)',
+       'Business Proof (Shop Act / Udyam)',
+       'Bank Statement (12 months)',
+       'Bank Statement - Personal/Savings (12 months)']
+    : ['Salary Slip (3 months)', 'Bank Statement (6 months)',
+       'Form 16 / ITR', 'Employment Proof / Company ID Card'];
+  var list = base.concat(income);
   var p = String(product || '').toLowerCase();
   if (p.indexOf('home') !== -1 || p.indexOf('lap') !== -1 || p.indexOf('property') !== -1) {
-    return base.concat(['Income Proof / Salary Slip / ITR', 'Property Papers (Registry / Khata)', 'Property Tax Receipt', 'Sale Agreement / Allotment Letter']);
+    list = list.concat(['Property Papers (Registry / Khata)', 'Property Tax Receipt', 'Sale Agreement / Allotment Letter']);
+  } else if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1 || p.indexOf('equipment') !== -1) {
+    list = list.concat(['RC Book', 'Insurance Policy', 'Vehicle Photo', 'Seller KYC (for used car)']);
   }
-  if (p.indexOf('car') !== -1 || p.indexOf('vehicle') !== -1 || p.indexOf('equipment') !== -1) {
-    return base.concat(['RC Book', 'Insurance Policy', 'Vehicle Photo', 'Seller KYC (for used car)', 'Income Proof']);
-  }
-  if (p.indexOf('business') !== -1 || p.indexOf('msme') !== -1) {
-    return base.concat(['GST Certificate', 'ITR (2 years)', 'Business Proof', 'Bank Statement (12 months)']);
-  }
-  return base.concat(['Salary Slip (3 months)', 'Form 16 / ITR', 'Employment Proof']);
+  return list;
+}
+/* Type badle to nayi list bane, mile hue kagaz ki sthiti
+   naam milne par waisi ki waisi rahe. */
+function rebuildDocuments(c) {
+  var old = {};
+  (Array.isArray(c.documents) ? c.documents : []).forEach(function (d) { old[d.name] = d; });
+  c.documents = docChecklist(c.product, customerTypeOf(c)).map(function (name) {
+    return old[name] || { name: name, status: 'Pending', note: '', date: '' };
+  });
+  return c.documents;
 }
 function ensureDocuments(c) {
-  if (!Array.isArray(c.documents) || !c.documents.length) {
-    c.documents = docChecklist(c.product).map(function (name) {
-      return { name: name, status: 'Pending', note: '', date: '' };
-    });
-  }
+  if (!Array.isArray(c.documents) || !c.documents.length) rebuildDocuments(c);
   return c.documents;
 }
 function pendingDocs(c) {
@@ -960,6 +991,44 @@ function isCEO(u) {
     toks[toks.length - 1] === 'gedam';
 }
 function canSeeAllDepts() { return isAdmin() || isCEO(); }
+/* Bank Executive (user, 2027-01-01): department + bank dono
+   bandhe hain. Sirf usi department aur usi bank ki case
+   file; lead/dialer/HR/contest/payout nahi. Server par bhi
+   yahi rok hai. */
+function isBankExecutive(u) {
+  u = u || state.user;
+  return !!(u && u.role === 'staff' &&
+    String(u.accessType || '') === 'bank_executive' &&
+    String(u.bankName || '').trim() &&
+    DEPARTMENTS.indexOf(normalizeDept(u.dept)) !== -1);
+}
+function bankTokens(v) {
+  return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/).filter(Boolean);
+}
+function bankMatches(a, b) {
+  var x = bankTokens(a), y = bankTokens(b);
+  if (!x.length || !y.length) return false;
+  var n = Math.min(x.length, y.length);
+  for (var i = 0; i < n; i++) if (x[i] !== y[i]) return false;
+  return true;
+}
+function caseBanks(c) {
+  var out = [];
+  if (!c) return out;
+  if (c.bank) out.push(c.bank);
+  (c.bankLogins || []).forEach(function (b) { if (b && b.bank) out.push(b.bank); });
+  (c.doUploads || []).forEach(function (d) { if (d && d.bank) out.push(d.bank); });
+  return out;
+}
+function bankExecVisibleCase(c, u) {
+  u = u || state.user;
+  return isBankExecutive(u) && !!c && !c.deleted &&
+    caseDept(c) === normalizeDept(u.dept) &&
+    caseBanks(c).some(function (b) { return bankMatches(b, u.bankName); });
+}
+var BANK_EXEC_SECTIONS = ['dashboard', 'reminder', 'cases', 'documents',
+                          'disbursement', 'pdd'];
 function isStaff() { return state.user && state.user.role === 'staff'; }
 function isPartner() { return state.user && state.user.role === 'partner'; }
 /* Payout sirf MD: staff/DSA ko Payout stage, pipeline column,
@@ -1086,6 +1155,7 @@ function visibleCases() {
     if (c.deleted) return false;
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
+      if (isBankExecutive(u)) return bankExecVisibleCase(c, u);
       return staffCanSeeDept(caseDept(c), u) || String(c.assignedStaffId || '') === String(u.id) ||
              String(c.createdById || '') === String(u.id);
     }
@@ -1133,7 +1203,7 @@ function isTelecallerTeamLead(l, u) {
   return false;
 }
 function visibleLeads() {
-  var u = state.user; if (!u) return [];
+  var u = state.user; if (!u || isBankExecutive(u)) return [];
   return state.db.leads.map(function (l, i) { return { l: l, i: i }; })
     .filter(function (x) { var l = x.l;
     if (l.deleted) return false;
@@ -1610,7 +1680,7 @@ function showForcedPasswordChange(user) {
   $('logout-btn').classList.remove('hidden');
   $('bottom-nav').innerHTML = '';
   if (state.user) {
-    var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+    var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
     $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
     $('user-chip').classList.remove('hidden');
     $('password-change-note').textContent = state.user.name +
@@ -1945,7 +2015,7 @@ function startSession() {
   document.body.classList.remove('login-mode');
   $('app-view').classList.remove('hidden');
   $('logout-btn').classList.remove('hidden');
-  var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+  var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
   $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
   $('user-chip').classList.remove('hidden');
   refreshSaveStatus();
@@ -2020,6 +2090,11 @@ setInterval(function () {
 
 /* ---------------- Navigation ---------------- */
 function navItems() {
+  if (isBankExecutive()) {
+    return [['dashboard', 'Dashboard'], ['reminder', 'Today’s Work'],
+            ['cases', 'Cases'], ['documents', 'Documents'],
+            ['disbursement', 'Disbursement'], ['pdd', 'PDD / OTC']];
+  }
   var items = [
     ['dashboard', 'Dashboard'], ['reminder', 'Today’s Work']
   ];
@@ -2081,6 +2156,7 @@ function showSection(name, fromBack, keepCaseFilters) {
   if (name === 'cases' && !fromBack && !keepCaseFilters &&
       typeof dashResetCaseFilters === 'function') dashResetCaseFilters();
   if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(name) !== -1) name = 'dashboard';
+  if (isBankExecutive() && BANK_EXEC_SECTIONS.indexOf(name) === -1) name = 'dashboard';
   if (!fromBack && state.user && name !== state.section) {
     state.navStack.push(state.section);
     if (state.navStack.length > 30) state.navStack.shift();
@@ -2123,6 +2199,7 @@ function debouncedSearchRender(filterKey, value, inputId) {
 function renderSection() {
   if (!state.user) return;
   if (!isAdmin() && MD_ONLY_SECTIONS.indexOf(state.section) !== -1) state.section = 'dashboard';
+  if (isBankExecutive() && BANK_EXEC_SECTIONS.indexOf(state.section) === -1) state.section = 'dashboard';
   if (state.mustChangePassword) { showForcedPasswordChange(state.user); return; }
   var root = $('section-root');
   var fn = {
@@ -2683,7 +2760,7 @@ function isDialerViewer() {
   return !isAdmin() && (isRahulSule() || isShrutikaMisal() || isCEO());
 }
 function canDialer() {
-  if (!state.user) return false;
+  if (!state.user || isBankExecutive()) return false;
   if (canDialerAdmin() || isDialerViewer()) return true;
   if (!isStaff()) return false;
   if (normalizeDept(state.user.dept) === 'Telecaller') return true;
@@ -4559,6 +4636,8 @@ function openLeadForm(id) {
     fld('lf-name', 'Customer name *', l ? l.name : '') +
     fld('lf-phone', 'Mobile number *', l ? l.phone : '', 'tel') +
     sel('lf-product', 'Product', PRODUCTS, l ? l.product : PRODUCTS[0]) +
+    sel('lf-customer-type', 'Customer Type', CUSTOMER_TYPES,
+        l && l.customerType ? l.customerType : defaultCustomerType(l ? l.product : PRODUCTS[0])) +
     fld('lf-amount', 'Loan amount (Rs.)', l ? l.amount : '', 'number') +
     fld('lf-cibil', 'Customer CIBIL score (300-900)', l ? (l.cibil || '') : '', 'number') +
     fld('lf-city', 'City', l ? l.city : 'Amravati') +
@@ -4594,6 +4673,7 @@ async function saveLeadForm(id) {
     state.db.leads.unshift(l);
   }
   l.name = name; l.phone = phone; l.product = product; l.city = val('lf-city');
+  l.customerType = val('lf-customer-type') || defaultCustomerType(product);
   l.amount = Number(val('lf-amount')) || 0;
   l.cibil = cibil || '';
   if (isPartner()) {
@@ -5253,6 +5333,8 @@ function openCaseForm(id, asDraft, fromLead) {
     fld('cf-phone', 'Mobile number', c ? c.phone : lead ? lead.phone : '', 'tel') +
     fld('cf-email', 'Customer email', c ? c.customerEmail : lead ? lead.email : '', 'email') +
     sel('cf-product', 'Product', PRODUCTS, product) +
+    sel('cf-customer-type', 'Customer Type', CUSTOMER_TYPES,
+        c ? customerTypeOf(c) : lead && lead.customerType ? lead.customerType : defaultCustomerType(product)) +
     sel('cf-bank', 'Bank / Lender', [''].concat(BANKS), c ? c.bank : '') +
     sel('cf-channel', 'Code / DSA Channel', CODE_CHANNELS, c ? caseChannel(c) : 'Wasurekha') +
     fld('cf-amount', 'Loan amount (Rs.)', c ? c.amount : lead ? lead.amount : '', 'number') +
@@ -5315,7 +5397,12 @@ async function saveCaseForm(id, asDraft, fromLead) {
   c.customerName = name || 'Draft Case';
   c.phone = mobile10(val('cf-phone')) || val('cf-phone');
   c.customerEmail = val('cf-email');
+  var oldCustomerType = customerTypeOf(c);
   c.product = val('cf-product');
+  c.customerType = val('cf-customer-type') || defaultCustomerType(c.product);
+  if (!isNew && oldCustomerType !== c.customerType && Array.isArray(c.documents) && c.documents.length) {
+    rebuildDocuments(c);
+  }
   c.bank = val('cf-bank');
   c.codeChannel = val('cf-channel') || 'Wasurekha';
   c.amount = num('cf-amount');
@@ -5407,6 +5494,7 @@ function caseInfoHtml(c) {
   return '<div class="kv">' +
     '<b>Mobile</b><span>' + esc(c.phone || '—') + '</span>' +
     '<b>Bank</b><span>' + esc(c.bank || '—') + (c.lan ? ' • LAN ' + esc(c.lan) : '') + '</span>' +
+    '<b>Customer Type</b><span>' + esc(customerTypeOf(c)) + '</span>' +
     '<b>Amount</b><span>' + fmtRs(c.amount) + '</span>' +
     '<b>Sanction</b><span>' + fmtRs(sanctionAmount(c)) + '</span>' +
     '<b>Disbursed</b><span>' + fmtRs(disbAmount(c)) + '</span>' +
@@ -5423,10 +5511,10 @@ function caseInfoHtml(c) {
     txt('st-note', 'Stage note', '', true) + '</div>' +
     '<div class="row" style="margin-top:10px">' +
     '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Save Stage</button>' +
-    (isPartner() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
-    (linkedLead ? leadEditBtn(linkedLead.id) : '') +
+    (isPartner() || isBankExecutive() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
+    (linkedLead && !isBankExecutive() ? leadEditBtn(linkedLead.id) : '') +
     (c.draft && !isPartner() ? '<button class="btn warn" onclick="publishDraft(\'' + escJs(c.id) + '\');closeModal()">Confirm Draft</button>' : '') +
-    (isPartner() || isCEO() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
+    (isPartner() || isCEO() || isBankExecutive() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
     '</div>';
 }
 async function saveStageForm(id) {
@@ -5470,7 +5558,15 @@ async function saveStageForm(id) {
 function caseDocsHtml(c) {
   var docs = ensureDocuments(c);
   var pend = pendingDocs(c).length;
-  return (pend ? '<div class="warn-box">' + pend + ' document(s) are pending/rejected. Please complete them before Bank Login.</div>'
+  var type = customerTypeOf(c);
+  return '<div class="row" style="margin-bottom:8px"><span class="badge navy">' +
+    esc(type === 'Business' ? 'Business (Self-Employed)' : 'Salaried (Salary wale)') + ' document list</span>' +
+    (isPartner() ? '' :
+      '<select style="width:auto" onchange="setCustomerType(\'' + escJs(c.id) + '\',this.value)">' +
+      CUSTOMER_TYPES.map(function (t) {
+        return '<option value="' + t[0] + '"' + (type === t[0] ? ' selected' : '') + '>' + esc(t[1]) + '</option>';
+      }).join('') + '</select>') + '</div>' +
+    (pend ? '<div class="warn-box">' + pend + ' document(s) are pending/rejected. Please complete them before Bank Login.</div>'
                : '<div class="ok-box">Saare document mil gaye/verified hain.</div>') +
     docs.map(function (d, i) {
       return '<div class="list-item"><div class="row between"><b>' + esc(d.name) + '</b>' +
@@ -5480,11 +5576,23 @@ function caseDocsHtml(c) {
           DOC_STATUSES.map(function (s) { return '<option' + (d.status === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
         '<input style="flex:1;min-width:140px" placeholder="Note" value="' + esc(d.note || '') + '" onchange="updateDocNote(\'' + escJs(c.id) + '\',' + i + ',this.value)">' +
         (d.date ? '<span class="muted small">' + esc(d.date) + '</span>' : '') +
-        (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'Document: ' + escJs(d.name) + '\',\'deleteDoc\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
+        (isPartner() || isBankExecutive() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'Document: ' + escJs(d.name) + '\',\'deleteDoc\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
         '</div></div>';
     }).join('') +
     (isPartner() ? '' : '<div class="row"><input id="doc-new" style="flex:1" placeholder="Naya document naam">' +
       '<button class="btn small" onclick="addDoc(\'' + escJs(c.id) + '\')">Document Add</button></div>');
+}
+async function setCustomerType(id, type) {
+  var c = findCase(id); if (!c) return;
+  if (customerTypeOf(c) === type) return;
+  if (!confirm('Document list ' + type + ' wali ho jayegi.\nMile hue kagaz ki sthiti naam milne par rahegi. Badlein?')) {
+    openCaseDetail(id, 'docs'); return;
+  }
+  c.customerType = type;
+  rebuildDocuments(c);
+  caseHistory(c, displayStage(c.stage), 'Customer type badla: ' + type + ' — document list nayi bani');
+  await saveCase(c, 'Customer type badla', c.id + ' • ' + type);
+  openCaseDetail(id, 'docs');
 }
 async function updateDocStatus(id, i, status) {
   var c = findCase(id); if (!c) return;
@@ -5524,7 +5632,7 @@ function caseBankHtml(c) {
       (b.note ? '<div class="small">' + esc(b.note) + '</div>' : '') +
       '<div class="row" style="margin-top:8px">' +
       '<button class="btn small secondary" onclick="openBankForm(\'' + escJs(c.id) + '\',' + i + ')">Edit</button>' +
-      (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'Bank login record\',\'deleteBankLogin\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
+      (isPartner() || isBankExecutive() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'Bank login record\',\'deleteBankLogin\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
       '</div></div>';
   }).join('');
   return (list || '<div class="empty">No bank login records yet.</div>') +
@@ -5534,7 +5642,8 @@ function openBankForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
   var b = (idx != null && c.bankLogins[idx]) ? c.bankLogins[idx] : {};
   openModal(modalHead('Bank Login — ' + c.id) + '<div class="form-grid">' +
-    sel('bk-bank', 'Bank', [''].concat(BANKS), b.bank || c.bank || '') +
+    sel('bk-bank', 'Bank', isBankExecutive() ? [state.user.bankName] : [''].concat(BANKS),
+        isBankExecutive() ? state.user.bankName : (b.bank || c.bank || '')) +
     sel('bk-channel', 'Code / DSA Channel', CODE_CHANNELS, b.channel || caseChannel(c)) +
     fld('bk-date', 'Login date', b.loginDate || todayIso(), 'date') +
     fld('bk-lan', 'LAN / Application No.', b.lan || c.lan || '') +
@@ -5807,7 +5916,7 @@ function caseDisbHtml(c) {
       (x.fileName ? ' • File: ' + esc(x.fileName) : '') + (x.note ? ' • ' + esc(x.note) : '') + '</div>' +
       '<div class="row" style="margin-top:8px">' +
       '<button class="btn small secondary" onclick="openDoForm(\'' + escJs(c.id) + '\',' + i + ')">Edit</button>' +
-      (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'DO record\',\'deleteDo\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
+      (isPartner() || isBankExecutive() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'DO record\',\'deleteDo\',\'' + escJs(c.id) + '\',' + i + ')">Delete</button>') +
       '</div></div>';
   }).join('');
   return '<h3>Disbursement Tracker</h3><div class="form-grid">' +
@@ -5824,7 +5933,7 @@ function caseDisbHtml(c) {
       (d.holdReason ? ' • Reason: ' + esc(d.holdReason) : '') +
       (d.releaseDate ? ' • Expected date: ' + esc(d.releaseDate) : '') + '</div>' : '') +
     '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDisbursement(\'' + escJs(c.id) + '\')">Save</button></div>' +
-    disbEmailSectionHtml(c) +
+    (isBankExecutive() ? '' : disbEmailSectionHtml(c)) +
     '<h3 style="margin-top:18px">Upload DO</h3>' +
     '<p class="muted small">Enter DO details here. If the actual file (photo/PDF) came from the bank/WhatsApp, note its name — only the record is stored.</p>' +
     (dos || '<div class="empty">No DO records yet.</div>') +
@@ -5856,7 +5965,7 @@ async function saveDisbursement(id) {
   openCaseDetail(id, 'disb');
   /* Used Car disbursement par confirmation email screen khud
      khule (ek baar, jab tak bheja/pending na ho). */
-  if (isUsedCarCase(c) && isActuallyDisbursed(c) && !c.disbEmail && !isPartner()) {
+  if (isUsedCarCase(c) && isActuallyDisbursed(c) && !c.disbEmail && !isPartner() && !isBankExecutive()) {
     openDisbEmailForm(id); return;
   }
   if (disbStageHeld) toast('Disbursement detail save ho gaya, lekin stage step by step badlega — pehle Sanction stage tak le jayen.');
@@ -5865,7 +5974,8 @@ function openDoForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
   var x = (idx != null && c.doUploads[idx]) ? c.doUploads[idx] : {};
   openModal(modalHead('Upload DO — ' + c.id) + '<div class="form-grid">' +
-    sel('do-bank', 'Bank', [''].concat(BANKS), x.bank || c.bank || '') +
+    sel('do-bank', 'Bank', isBankExecutive() ? [state.user.bankName] : [''].concat(BANKS),
+        isBankExecutive() ? state.user.bankName : (x.bank || c.bank || '')) +
     fld('do-amount', 'DO amount (Rs.)', x.amount || '', 'number') +
     fld('do-date', 'DO date', x.date || todayIso(), 'date') +
     sel('do-status', 'DO sthiti', ['Pending', 'Approved', 'Reject'], x.status || 'Pending') +
@@ -6210,7 +6320,7 @@ function casePddHtml(c) {
         '<input type="date" style="width:auto" value="' + esc(i.dueDate || '') + '" onchange="updatePddDue(\'' + escJs(c.id) + '\',' + idx + ',this.value)">' +
         '<input style="flex:1;min-width:130px" placeholder="Follow-up note" value="' + esc(i.note || '') +
           '" onchange="updatePddNote(\'' + escJs(c.id) + '\',' + idx + ',this.value)">' +
-        (isPartner() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'PDD item: ' + escJs(i.name) + '\',\'deletePddItem\',\'' + escJs(c.id) + '\',' + idx + ')">Delete</button>') +
+        (isPartner() || isBankExecutive() ? '' : '<button class="btn small danger" onclick="confirmDelete(\'PDD item: ' + escJs(i.name) + '\',\'deletePddItem\',\'' + escJs(c.id) + '\',' + idx + ')">Delete</button>') +
         '</div></div>';
     }).join('');
     html += '<div class="row"><input id="pdd-new" style="flex:1" placeholder="Naya PDD item naam">' +
@@ -6316,13 +6426,14 @@ function renderDocuments() {
     var pend = pendingDocs(c);
     return { c: c, total: docs.length, pend: pend };
   });
-  var html = '<h2>Document Checker</h2><p class="muted">Product-wise document status — Pending / Received / Verified / Rejected. Incomplete documents are flagged before Bank Login.</p>';
+  var html = '<h2>Document Checker</h2><p class="muted">Salaried aur Business ki alag document list — Pending / Received / Verified / Rejected. Incomplete documents are flagged before Bank Login.</p>';
   if (!rows.length) return html + '<div class="empty">No cases yet.</div>';
   return html + rows.map(function (r) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(r.c.customerName) + '</b> ' +
       stageBadge(canonicalStage(r.c.stage)) +
       '<span class="badge ' + (r.pend.length ? 'amber' : '') + '">' +
-      (r.total - r.pend.length) + '/' + r.total + ' document taiyaar</span>' +
+      (r.total - r.pend.length) + '/' + r.total + ' document taiyaar</span> ' +
+      '<span class="badge navy">' + esc(customerTypeOf(r.c)) + '</span>' +
       '<div class="muted small">' + esc(r.c.id) + ' • ' + esc(r.c.product || '') + '</div>' +
       (r.pend.length ? '<div class="small">Pending: ' + r.pend.map(function (d) { return esc(d.name) + ' (' + esc(d.status) + ')'; }).join(', ') + '</div>' : '') +
       '</div><div class="row">' + waBtn(r.c.phone) + callBtn(r.c.phone) +
@@ -7083,11 +7194,14 @@ function renderStaff() {
   var html = '<div class="row between"><h2>Staff Management</h2>' +
     '<button class="btn" onclick="openStaffForm()">+ Staff Add</button></div>' +
     '<p class="muted">Six departments: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases. ' +
-    'Department <b>CEO</b> chunne se woh MD ke neeche saare department dekhega — payout/GST/Sitaara/salary sirf MD ko dikhega.</p>';
+    'Department <b>CEO</b> chunne se woh MD ke neeche saare department dekhega — payout/GST/Sitaara/salary sirf MD ko dikhega. ' +
+    '<b>Bank Executive</b> login ke liye Login Type mein Bank Executive, uska Department aur Bank chunen — use sirf usi department aur usi bank ki file dikhegi.</p>';
   if (!state.db.staff.length) return html + '<div class="empty">No staff yet.</div>';
   return html + state.db.staff.map(function (s) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(s.name) + '</b> ' +
       '<span class="badge navy">' + esc(normalizeDept(s.dept) || 'No department') + '</span> ' +
+      (s.accessType === 'bank_executive'
+        ? '<span class="badge amber">Bank Executive • ' + esc(s.bankName || '') + '</span> ' : '') +
       (s.active === false ? '<span class="badge red">Inactive</span>' : '<span class="badge">Active</span>') +
       (s.mustChangePassword ? ' <span class="badge amber">First password change pending</span>' : '') +
       '<div class="muted small">ID: ' + esc(s.id) + (s.mobile ? ' • ' + esc(s.mobile) : '') + '</div></div>' +
@@ -7106,6 +7220,9 @@ function openStaffForm(id) {
     fld('stf-name', 'Naam *', s ? s.name : '') +
     fld('stf-id', 'Staff ID * (for login)', s ? s.id : '') +
     sel('stf-dept', 'Department', STAFF_DEPARTMENTS, s ? (normalizeDept(s.dept) || DEPARTMENTS[0]) : DEPARTMENTS[0]) +
+    sel('stf-access', 'Login Type', [['staff', 'Staff'], ['bank_executive', 'Bank Executive']],
+        s && s.accessType === 'bank_executive' ? 'bank_executive' : 'staff') +
+    sel('stf-bank', 'Bank (Bank Executive ke liye)', [''].concat(BANKS), s ? (s.bankName || '') : '') +
     fld('stf-mobile', 'Mobile', s ? s.mobile : '', 'tel') +
     (s ? '' : fld('stf-pwd', 'First password * (at least 6 characters)', '', 'text')) +
     '</div>' + (s
@@ -7118,6 +7235,11 @@ function openStaffForm(id) {
 async function saveStaffForm(id) {
   var name = val('stf-name'), staffId = val('stf-id');
   if (!name || !staffId) { toast('Please enter name and Staff ID.'); return; }
+  if (val('stf-access') === 'bank_executive' &&
+      (DEPARTMENTS.indexOf(val('stf-dept')) === -1 || !val('stf-bank'))) {
+    toast('Bank Executive ke liye Department (CEO nahi) aur Bank dono chunen.');
+    return;
+  }
   var s = id ? state.db.staff.filter(function (x) { return String(x.id) === String(id); })[0] : null;
   if (!s) {
     if (state.db.staff.some(function (x) { return String(x.id).toLowerCase() === staffId.toLowerCase(); })) {
@@ -7130,6 +7252,13 @@ async function saveStaffForm(id) {
     state.db.staff.push(s);
   }
   s.name = name; s.dept = val('stf-dept'); s.mobile = mobile10(val('stf-mobile'));
+  s.accessType = val('stf-access') === 'bank_executive' ? 'bank_executive' : 'staff';
+  s.bankName = s.accessType === 'bank_executive' ? val('stf-bank') : '';
+  if (s.accessType === 'bank_executive' &&
+      (DEPARTMENTS.indexOf(s.dept) === -1 || !s.bankName)) {
+    toast('Bank Executive ke liye Department (CEO nahi) aur Bank dono chunen.');
+    return;
+  }
   touchRecord(s);
   closeModal();
   var staffSaveOut = await persist({ staff: [s] }, id ? 'Staff badla' : 'Staff joda', s.name + ' • ' + s.dept, true);
