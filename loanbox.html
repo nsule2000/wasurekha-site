@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-01-lunch-gap-v27'
+  APP_VERSION: '2027-01-01-shrutika-staff-v28'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2554,9 +2554,25 @@ function isRahulSule(u) {
   return !!(u && u.role === 'staff' &&
     String(u.name || '').toLowerCase().indexOf('rahul') === 0);
 }
+/* Shrutika Misal (Back Office, documents creation +
+   telecaller team manager, 2027-01-01 se): telecaller team
+   ki report/ticker/full screen dekh sakti hai, lekin khud
+   calling/result/settings nahi — Rahul jaisa view-only.
+   Login ID/password MD Staff Management se banayenge;
+   naam milte hi ye access apne aap lag jayega. */
+function isShrutikaMisal(u) {
+  u = u || state.user;
+  if (!u || u.role !== 'staff') return false;
+  var toks = String(u.name || '').toLowerCase()
+    .replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
+  return toks.length >= 2 && toks[0] === 'shrutika' &&
+    toks[toks.length - 1] === 'misal';
+}
 /* Dialer admin sirf MD hai. */
 function canDialerAdmin() { return isAdmin(); }
-function isDialerViewer() { return !isAdmin() && isRahulSule(); }
+function isDialerViewer() {
+  return !isAdmin() && (isRahulSule() || isShrutikaMisal());
+}
 function canDialer() {
   if (!state.user) return false;
   if (canDialerAdmin() || isDialerViewer()) return true;
@@ -2678,7 +2694,7 @@ function dialerHtml() {
     'Auto-refresh every 60 seconds</span>' +
     '<button class="btn small secondary" onclick="dialerLoad()">Refresh</button></div>';
   if (isDialerViewer() || data.viewOnly) {
-    /* Rahul: sirf report/ticker/full screen. Call, result,
+    /* View-only (Rahul/Shrutika): sirf report/ticker/full screen. Call, result,
        queue aur settings ke button hi nahi dikhenge. */
     html += '<div class="card" style="margin-top:12px">' +
       '<p style="margin:0"><b>View only.</b> You can see every ' +
