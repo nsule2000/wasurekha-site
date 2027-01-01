@@ -534,6 +534,10 @@ var KEYS = {
   settings: 'wpl_v4_loanbox_settings', payoutGrid: 'wpl_v4_payoutgrid'
 };
 var DEPARTMENTS = ['HL/LAP', 'PL/BL', 'Used Car Loan', 'Back Office', 'Sales', 'Telecaller'];
+/* CEO staff role hai, department nahi — Staff Management mein
+   department 'CEO' chunne se CEO access milega (MD ke neeche,
+   saare department; payout/GST/Sitaara sirf MD). */
+var STAFF_DEPARTMENTS = DEPARTMENTS.concat(['CEO']);
 /* Code / DSA channel — file kis code mein login hui.
    Staff ko sirf code ka naam dikhta hai; payout % sirf MD ko
    (server staff/DSA ko grid bhejta hi nahi). */
@@ -553,7 +557,8 @@ function normalizeDept(d) {
   if (DEPARTMENTS.indexOf(d) !== -1) return d;
   var map = { 'Operations': 'Back Office', 'Accounting': 'Back Office', 'Office Boy': 'Back Office',
     'Team / Field & Sales': 'Sales', 'Telecalling': 'Telecaller', 'HL': 'HL/LAP', 'LAP': 'HL/LAP',
-    'PL': 'PL/BL', 'BL': 'PL/BL', 'Used Car': 'Used Car Loan', 'Car Loan': 'Used Car Loan' };
+    'PL': 'PL/BL', 'BL': 'PL/BL', 'Used Car': 'Used Car Loan', 'Car Loan': 'Used Car Loan',
+    'CEO': 'CEO' };
   return map.hasOwnProperty(d) ? map[d] : '';
 }
 function productDept(product) {
@@ -599,6 +604,7 @@ function hasUsedCarAccess(u) {
 function staffCanSeeDept(dept, u) {
   u = u || state.user;
   if (!u) return false;
+  if (isCEO(u)) return true; /* CEO: saare department */
   if (dept && normalizeDept(dept) === normalizeDept(u.dept)) return true;
   return dept === 'Used Car Loan' && hasUsedCarAccess(u);
 }
@@ -927,6 +933,22 @@ function stageBadge(stage) {
   return '<span class="badge ' + cls + '">' + esc(stage) + '</span>';
 }
 function isAdmin() { return state.user && state.user.role === 'admin'; }
+/* CEO (Gaurav Gedam, 2027-01-01): MD ke neeche, saare
+   department ka dashboard/lead/case/pending/TAT, telecaller
+   report view-only, HR attendance/leave. Payout, GST,
+   Sitaara, salary, staff login — sirf MD, menu mein bhi nahi
+   aur server bhi data nahi bhejta. Pehchan: department
+   'CEO' ya naam Gaurav Gedam. */
+function isCEO(u) {
+  u = u || state.user;
+  if (!u || u.role !== 'staff') return false;
+  if (normalizeDept(u.dept) === 'CEO') return true;
+  var toks = String(u.name || '').toLowerCase()
+    .replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean);
+  return toks.length >= 2 && toks[0] === 'gaurav' &&
+    toks[toks.length - 1] === 'gedam';
+}
+function canSeeAllDepts() { return isAdmin() || isCEO(); }
 function isStaff() { return state.user && state.user.role === 'staff'; }
 function isPartner() { return state.user && state.user.role === 'partner'; }
 /* Payout sirf MD: staff/DSA ko Payout stage, pipeline column,
@@ -1577,7 +1599,7 @@ function showForcedPasswordChange(user) {
   $('logout-btn').classList.remove('hidden');
   $('bottom-nav').innerHTML = '';
   if (state.user) {
-    var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+    var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
     $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
     $('user-chip').classList.remove('hidden');
     $('password-change-note').textContent = state.user.name +
@@ -1912,7 +1934,7 @@ function startSession() {
   document.body.classList.remove('login-mode');
   $('app-view').classList.remove('hidden');
   $('logout-btn').classList.remove('hidden');
-  var roleLabel = isAdmin() ? 'MD / Admin' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+  var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
   $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
   $('user-chip').classList.remove('hidden');
   refreshSaveStatus();
@@ -2164,7 +2186,7 @@ function renderHr() {
       '<br><br><button class="btn" onclick="loadHr(true)">Try Again</button></div>';
   }
   var d = h.data || {};
-  return hrLimitNote(d) + (isAdmin() ? renderHrAdmin(d) : renderHrStaff(d)) + hrPolicyHtml();
+  return hrLimitNote(d) + (isAdmin() ? renderHrAdmin(d) : isCEO() ? renderHrCeo(d) : renderHrStaff(d)) + hrPolicyHtml();
 }
 function renderHrAdmin(d) {
   var staff = d.staff || [];
@@ -2231,6 +2253,52 @@ function renderHrAdmin(d) {
       }).join('') + '</div>';
   }
   return html;
+}
+/* CEO HR: sabki attendance + leave approve. Salary,
+   document approval/download sirf MD — yahan button hi nahi,
+   server bhi woh data bhejta nahi. Apna document MD anumati
+   se maangna renderHrStaff wala hissa neeche joda hai. */
+function renderHrCeo(d) {
+  var staff = d.staff || [];
+  var pendLeave = (d.leaveRequests || []).filter(function (r) { return r.status === 'pending'; });
+  var html = '<div class="card"><h3 style="margin-top:0">HR — All Staff (' + staff.length + ')</h3>' +
+    '<p class="muted">Leave anumati baki: <b>' + pendLeave.length + '</b> · ' +
+    'Salary aur document approval sirf MD ke paas hai.</p></div>';
+  if (pendLeave.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Leave Requests</h3>' +
+      pendLeave.map(function (r) {
+        return '<div class="list-item"><b>' + esc(r.name) + '</b> — ' + esc(r.from) + ' to ' + esc(r.to) +
+          (r.reason ? '<div class="muted">' + esc(r.reason) + '</div>' : '') +
+          '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">' +
+          '<button class="btn small" onclick="hrDecideLeave(\'' + escJs(r.id) + '\',true)">Approve</button>' +
+          '<button class="btn small secondary" onclick="hrDecideLeave(\'' + escJs(r.id) + '\',false)">Reject</button></div></div>';
+      }).join('') + '</div>';
+  }
+  html += '<div class="card"><h3 style="margin-top:0">Staff Attendance</h3>' +
+    staff.map(function (r) {
+      var mark = ((d.attendanceMarks || {})[r.empId] || {})[d.today] || '';
+      return '<div class="list-item"><div style="display:flex;gap:12px;align-items:flex-start">' +
+        (r.photo ? '<img src="' + r.photo + '" alt="" style="width:54px;height:64px;object-fit:cover;border-radius:8px">' : '') +
+        '<div><b>' + esc(r.name) + '</b> <span class="muted">(' + esc(r.empId) + ')</span>' +
+        '<div class="muted">' + esc(r.designation || '-') + ' · ' + esc(r.dept || '-') +
+        ' · Joining: ' + esc(r.joining || 'baki hai') + ' · Blood: ' + esc(r.blood || '-') + '</div>' +
+        (r.email || r.mobile ? '<div class="muted">' + esc(r.email || '') +
+          (r.mobile ? ' · ' + esc(r.mobile) : '') +
+          (r.address ? ' · ' + esc(r.address) : '') + '</div>' : '') +
+        '<div class="muted">Dec attendance: ' + esc(hrAttText(r.attDec)) + '</div>' +
+        '<div class="muted">Aaj (' + esc(d.today || '') + '): <b>' + esc(mark || 'mark nahi huva') + '</b></div>' +
+        '</div></div></div>';
+    }).join('') + '</div>';
+  var decided = (d.leaveRequests || []).filter(function (r) { return r.status !== 'pending'; });
+  if (decided.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Leave History</h3>' +
+      decided.slice(0, 20).map(function (r) {
+        return '<div class="list-item"><b>' + esc(r.name) + '</b> — ' + esc(r.from) + ' to ' + esc(r.to) +
+          ' · <b>' + esc(r.status) + '</b>' +
+          (r.decidedBy ? ' · by ' + esc(r.decidedBy) : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  return html + renderHrStaff(d);
 }
 function renderHrStaff(d) {
   var me = d.me;
@@ -2601,7 +2669,7 @@ function isShrutikaMisal(u) {
 /* Dialer admin sirf MD hai. */
 function canDialerAdmin() { return isAdmin(); }
 function isDialerViewer() {
-  return !isAdmin() && (isRahulSule() || isShrutikaMisal());
+  return !isAdmin() && (isRahulSule() || isShrutikaMisal() || isCEO());
 }
 function canDialer() {
   if (!state.user) return false;
@@ -4048,11 +4116,11 @@ function renderContest() {
 }
 function renderDashboard() {
   var ym = state.dashMonth || todayIso().slice(0, 7);
-  var deptFilter = isAdmin() ? (state.filters.dashDept || 'All') : 'All';
+  var deptFilter = canSeeAllDepts() ? (state.filters.dashDept || 'All') : 'All';
   var s = dashboardStats(ym, deptFilter);
   var html = '<div class="row between"><h2>Dashboard</h2><div class="row">' +
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.dashMonth=this.value;renderSection()">' +
-    (isAdmin() ? '<select style="width:auto" onchange="state.filters.dashDept=this.value;renderSection()">' +
+    (canSeeAllDepts() ? '<select style="width:auto" onchange="state.filters.dashDept=this.value;renderSection()">' +
       ['All'].concat(DEPARTMENTS).map(function (d) {
         return '<option value="' + esc(d) + '"' + (deptFilter === d ? ' selected' : '') + '>' + (d === 'All' ? 'All Departments' : esc(d)) + '</option>';
       }).join('') + '</select>' : '') +
@@ -4346,7 +4414,7 @@ function renderLeads() {
       ['All'].concat(LEAD_STATUSES).map(function (s) {
         return '<option' + (f.leadStatus === s ? ' selected' : '') + '>' + esc(s) + '</option>';
       }).join('') + '</select></div>' +
-    (isAdmin() ? '<div><label>Department</label><select onchange="state.filters.leadDept=this.value;renderSection()">' +
+    (canSeeAllDepts() ? '<div><label>Department</label><select onchange="state.filters.leadDept=this.value;renderSection()">' +
       ['All'].concat(DEPARTMENTS).map(function (s) {
         return '<option' + (f.leadDept === s ? ' selected' : '') + '>' + esc(s) + '</option>';
       }).join('') + '</select></div>' : '') +
@@ -4423,7 +4491,7 @@ function leadCard(l) {
     '<input type="date" style="width:auto" value="' + esc(l.followUpDate || '') + '" onchange="updateLeadFollowup(\'' + escJs(l.id) + '\',this.value)">' +
     (isPartner() ? '' : iconBtn('punch', 'Punch Case', "convertLeadToCase('" + escJs(l.id) + "')")) +
     iconBtn('edit', 'Edit Lead', "openLeadForm('" + escJs(l.id) + "')") +
-    iconBtn('del', 'Delete Lead', "confirmDelete('Lead','deleteLead','" + escJs(l.id) + "')") +
+    (isCEO() ? '' : iconBtn('del', 'Delete Lead', "confirmDelete('Lead','deleteLead','" + escJs(l.id) + "')")) +
     '</div></div>';
 }
 async function saveLead(l, action, detail) {
@@ -4835,7 +4903,7 @@ function pendingSnoozeFile(id, hours) {
 }
 var _pendingShownIds = [];
 function checkPendingPopup(force) {
-  if (!state.user || state.mustChangePassword || isAdmin() || isPartner()) return;
+  if (!state.user || state.mustChangePassword || isAdmin() || isCEO() || isPartner()) return;
   var celebration = $('new-year-celebration');
   if (celebration && celebration.classList.contains('open')) return;
   var modal = $('modal-bg');
@@ -4947,7 +5015,7 @@ async function submitJustification(rowIdx, fileId) {
 function pendingDashHtml() {
   if (!state.user || isPartner()) return '';
   var now = Date.now();
-  if (!isAdmin()) {
+  if (!isAdmin() && !isCEO()) {
     var mine = myPendingFiles(now);
     if (!mine.length) return '';
     var red = mine.some(function (f) { return f.level === 'red'; });
@@ -5014,7 +5082,7 @@ function todayFilesHtml() {
       (f.lead && leadSenderInfo(f.lead)
         ? ' • ' + esc(leadSenderInfo(f.lead).label) + ': <b>' +
           esc(leadSenderInfo(f.lead).name) + '</b>'
-        : isAdmin() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
+        : canSeeAllDepts() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
       '<div class="small" style="font-weight:900;color:#701a08;margin-top:4px">Today’s work: ' +
       esc(plan(f)) + '</div>' +
       (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
@@ -5340,7 +5408,7 @@ function caseInfoHtml(c) {
     '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Save Stage</button>' +
     (isPartner() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
     (c.draft && !isPartner() ? '<button class="btn warn" onclick="publishDraft(\'' + escJs(c.id) + '\');closeModal()">Confirm Draft</button>' : '') +
-    (isPartner() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
+    (isPartner() || isCEO() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
     '</div>';
 }
 async function saveStageForm(id) {
@@ -6873,7 +6941,7 @@ function caseTimelineHtml(c) {
 function performanceRows(ym) {
   var cases = visibleCases();
   var staffList = isAdmin() || isStaff()
-    ? state.db.staff.filter(function (s) { return isAdmin() || String(s.id) === String(state.user.id); })
+    ? state.db.staff.filter(function (s) { return canSeeAllDepts() || String(s.id) === String(state.user.id); })
     : [];
   return staffList.map(function (s) {
     var mine = cases.filter(function (c) {
@@ -6904,7 +6972,7 @@ function renderPerformance() {
   var ym = state.filters.perfMonth || todayIso().slice(0, 7);
   var html = '<div class="row between"><h2>Staff Performance</h2>' +
     '<input type="month" value="' + esc(ym) + '" style="width:auto" onchange="state.filters.perfMonth=this.value;renderSection()"></div>' +
-    (isAdmin() ? '' : '<p class="muted">Aapko sirf apni performance dikhti hai.</p>');
+    (canSeeAllDepts() ? '' : '<p class="muted">Aapko sirf apni performance dikhti hai.</p>');
   var rows = performanceRows(ym);
   if (!rows.length) return html + '<div class="empty">No staff records.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Staff</th><th>Department</th><th>Case Punch</th>' +
@@ -6937,7 +7005,7 @@ function renderDaily() {
       txt('dr-note', 'Today’s work / tomorrow’s plan', myReport ? myReport.note : '', true) + '</div>' +
       '<button class="btn" style="margin-top:12px" onclick="saveDailyReport()">Report Save</button></div>';
   }
-  if (isAdmin()) {
+  if (canSeeAllDepts()) {
     var todays = state.db.daily.filter(function (d) { return d.date === today; });
     var activeStaff = state.db.staff.filter(function (s) { return s.active !== false; });
     html += '<div class="card" style="margin-top:12px"><h3>Who filled the report today (' + esc(today) + ')</h3>' +
@@ -6951,7 +7019,7 @@ function renderDaily() {
           '<td>' + (r ? esc(r.visits) : '—') + '</td><td>' + (r ? esc(r.note || '') : '') + '</td></tr>';
       }).join('') + '</table></div></div>';
   }
-  var history = (isAdmin() ? state.db.daily : state.db.daily.filter(function (d) {
+  var history = (canSeeAllDepts() ? state.db.daily : state.db.daily.filter(function (d) {
     return String(d.staffId) === String(state.user.id);
   })).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 60);
   html += '<h3 style="margin-top:16px">Previous Reports</h3>';
@@ -6996,7 +7064,8 @@ function renderStaff() {
   if (!isAdmin()) return '<div class="empty">Staff Management is visible to the MD only.</div>';
   var html = '<div class="row between"><h2>Staff Management</h2>' +
     '<button class="btn" onclick="openStaffForm()">+ Staff Add</button></div>' +
-    '<p class="muted">Six departments: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases.</p>';
+    '<p class="muted">Six departments: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases. ' +
+    'Department <b>CEO</b> chunne se woh MD ke neeche saare department dekhega — payout/GST/Sitaara/salary sirf MD ko dikhega.</p>';
   if (!state.db.staff.length) return html + '<div class="empty">No staff yet.</div>';
   return html + state.db.staff.map(function (s) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(s.name) + '</b> ' +
@@ -7018,7 +7087,7 @@ function openStaffForm(id) {
   openModal(modalHead(s ? 'Staff Edit' : 'Staff Add') + '<div class="form-grid">' +
     fld('stf-name', 'Naam *', s ? s.name : '') +
     fld('stf-id', 'Staff ID * (for login)', s ? s.id : '') +
-    sel('stf-dept', 'Department', DEPARTMENTS, s ? normalizeDept(s.dept) : DEPARTMENTS[0]) +
+    sel('stf-dept', 'Department', STAFF_DEPARTMENTS, s ? (normalizeDept(s.dept) || DEPARTMENTS[0]) : DEPARTMENTS[0]) +
     fld('stf-mobile', 'Mobile', s ? s.mobile : '', 'tel') +
     (s ? '' : fld('stf-pwd', 'First password * (at least 6 characters)', '', 'text')) +
     '</div>' + (s
