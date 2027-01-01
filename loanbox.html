@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-01-shrutika-staff-v28'
+  APP_VERSION: '2027-01-01-shrutika-telecaller-leads-v29'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1073,6 +1073,31 @@ function leadCreatedTime(l) {
   t = Date.parse(l.date || '');
   return t || 0;
 }
+/* Shrutika Misal telecaller team manager hai (user,
+   2027-01-01): saari telecalling team ko watch karegi aur
+   unke jariye aayi lead ka follow-up legi. Isliye Telecaller
+   department ki lead, Auto Dialer se bani Interested lead,
+   aur kisi telecaller ke banaye/assign lead use dikhenge —
+   status, note, follow-up date, assign sab badal sakegi.
+   Dusre department ki lead/case file nahi khulegi; server
+   par bhi yahi rok hai. Pending popup telecaller/assigned
+   staff ko hi jayega, manager ko duplicate nahi. */
+function isTelecallerTeamLead(l, u) {
+  u = u || state.user;
+  if (!l || !isShrutikaMisal(u)) return false;
+  if (leadDept(l) === 'Telecaller') return true;
+  if (String(l.source || '') === 'Auto Dialer') return true;
+  var ids = [String(l.createdById || ''), String(l.assignedStaffId || '')];
+  for (var i = 0; i < ids.length; i++) {
+    if (!ids[i]) continue;
+    if (DIALER_TELECALLER_IDS.indexOf(ids[i].toUpperCase()) !== -1) return true;
+    var s = state.db.staff.filter(function (x) {
+      return String(x.id) === ids[i];
+    })[0];
+    if (s && normalizeDept(s.dept) === 'Telecaller') return true;
+  }
+  return false;
+}
 function visibleLeads() {
   var u = state.user; if (!u) return [];
   return state.db.leads.map(function (l, i) { return { l: l, i: i }; })
@@ -1081,7 +1106,7 @@ function visibleLeads() {
     if (u.role === 'admin') return true;
     if (u.role === 'staff') {
       return staffCanSeeDept(leadDept(l), u) || String(l.assignedStaffId || '') === String(u.id) ||
-             String(l.createdById || '') === String(u.id);
+             String(l.createdById || '') === String(u.id) || isTelecallerTeamLead(l, u);
     }
     if (u.role === 'partner') {
       return String(l.partnerCode || '') === String(u.id) ||
@@ -4249,11 +4274,18 @@ async function deleteLead(id) {
   renderSection();
   toast('Lead delete ho gayi. Saving...');
 }
-function leadRoutingText() {
+function leadRoutingText(editLeadId) {
   var product = val('lf-product');
   var target = val('lf-target');
   var dept = target === 'Back Office' ? 'Back Office' : productDept(product);
   var el = $('lf-routing');
+  var editLead = editLeadId ? findLead(editLeadId) : null;
+  if (el && editLead && isShrutikaMisal() && leadDept(editLead) === 'Telecaller' &&
+      target !== 'Back Office') {
+    el.innerHTML = 'Telecaller team lead — follow-up ke baad bhi ' +
+      '<b>Telecaller</b> department mein hi rahegi.';
+    return;
+  }
   if (el) el.innerHTML = 'This lead will go to the <b>' + esc(dept || '—') + '</b> department.' +
     (dept === 'Back Office' ? ' Back Office only sees leads sent to Back Office.' : '');
 }
@@ -4274,9 +4306,9 @@ function openLeadForm(id) {
     '</div><div id="lf-routing" class="note-box"></div>' +
     '<div class="row" style="margin-top:12px"><button class="btn" onclick="saveLeadForm(\'' + escJs(id || '') + '\')">' + (l ? 'Save Changes' : 'Create Lead') + '</button>' +
     '<button class="btn secondary" onclick="closeModal()">Cancel</button></div>');
-  $('lf-product').addEventListener('change', leadRoutingText);
-  $('lf-target').addEventListener('change', leadRoutingText);
-  leadRoutingText();
+  $('lf-product').addEventListener('change', function () { leadRoutingText(id); });
+  $('lf-target').addEventListener('change', function () { leadRoutingText(id); });
+  leadRoutingText(id);
 }
 async function saveLeadForm(id) {
   var name = val('lf-name'), phone = mobile10(val('lf-phone'));
@@ -4305,6 +4337,12 @@ async function saveLeadForm(id) {
     l.partnerCode = state.user.id; l.partnerName = state.user.name;
     l.source = 'DSA: ' + state.user.name + ' (' + state.user.id + ')';
   }
+  /* Shrutika telecaller lead ka note/follow-up badle to lead
+     Telecaller department mein hi rahe — product department
+     mein chali gayi to team/manager ki list se gayab ho
+     jayegi. Back Office bhejna chune to wahi hoga. */
+  if (id && isShrutikaMisal() && leadDept(l) === 'Telecaller' &&
+      val('lf-target') !== 'Back Office') dept = 'Telecaller';
   l.dept = dept; l.followUpDate = val('lf-follow'); l.note = val('lf-note');
   closeModal();
   await saveLead(l, id ? 'Lead badli' : 'Nayi lead dali', name + ' • ' + product + ' -> ' + dept);
@@ -4769,7 +4807,8 @@ function todayFilesHtml() {
   var files = allFiles(now).filter(function (f) {
     if (f.closed) return false;
     if (isAdmin() || isPartner()) return true;
-    return staffCanSeeDept(f.dept, state.user) || String(f.staffId || '') === String(state.user.id);
+    return staffCanSeeDept(f.dept, state.user) || String(f.staffId || '') === String(state.user.id) ||
+      (f.lead && isTelecallerTeamLead(f.lead, state.user));
   });
   if (!files.length) return '';
   var plan = function (f) {
