@@ -1028,7 +1028,7 @@ function stageGateMessage(c, fromStage, toStage) {
   }
   return null;
 }
-var MD_ONLY_SECTIONS = ['payout', 'invoice', 'grid', 'business', 'loginreport', 'audit', 'staff', 'dsa'];
+var MD_ONLY_SECTIONS = ['payout', 'invoice', 'grid', 'business', 'loginreport', 'audit', 'staff', 'dsa', 'sitaara'];
 function staffName(id) {
   var s = state.db.staff.filter(function (x) { return String(x.id) === String(id); })[0];
   return s ? s.name : (id || '');
@@ -1087,6 +1087,7 @@ function isTelecallerTeamLead(l, u) {
   if (!l || !isShrutikaMisal(u)) return false;
   if (leadDept(l) === 'Telecaller') return true;
   if (String(l.source || '') === 'Auto Dialer') return true;
+  if (String(l.source || '').indexOf('Lead Link') !== -1) return true;
   var ids = [String(l.createdById || ''), String(l.assignedStaffId || '')];
   for (var i = 0; i < ids.length; i++) {
     if (!ids[i]) continue;
@@ -1993,7 +1994,7 @@ function navItems() {
   items.push(['leads', 'Leads']);
   items.push(['cases', 'Cases'], ['documents', 'Documents'], ['disbursement', 'Disbursement'],
              ['pdd', 'PDD / OTC'], ['dpd', 'DPD / Collection']);
-  if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid']);
+  if (isAdmin()) items.push(['payout', 'Payout / Khata'], ['invoice', 'GST Invoice'], ['grid', 'Payout Grid'], ['sitaara', 'Sitaara Tracker']);
   items.push(['performance', 'Performance']);
   items.push(['contest', 'Contest']);
   if (!isPartner()) items.push(['daily', 'Daily Reporting']);
@@ -2096,7 +2097,7 @@ function renderSection() {
     documents: renderDocuments, disbursement: renderDisbursement, pdd: renderPdd, dpd: renderDpd,
     payout: renderPayout, invoice: renderInvoice, grid: renderGrid, performance: renderPerformance,
     daily: renderDaily, hr: renderHr, contest: renderContest, staff: renderStaff, dsa: renderDsa, reports: renderReports,
-    eligibility: renderEligibility, business: renderBusiness, loginreport: renderLoginReport,
+    eligibility: renderEligibility, business: renderBusiness, loginreport: renderLoginReport, sitaara: renderSitaara,
     audit: renderAudit
   }[state.section];
   root.innerHTML = backBarHtml() + (fn ? fn() : '<div class="empty">Section not found.</div>');
@@ -4181,6 +4182,142 @@ function renderReminder() {
 }
 
 /* ---------------- Leads ---------------- */
+
+/* ---------------- Sitaara JFM Tracker (MD only) ----------------
+   Sitaara Housing Finance contest 1 Jan-31 Mar 2027.
+   Screen sirf MD ko; server bhi staff/DSA ko data nahi deta.
+   Disbursed total Sitaara case se apne aap; insurance
+   penetration % MD haath se bharta hai (shart 4.25%). */
+function sitaaraState() {
+  if (!state.sitaara) state.sitaara = { data: null, loading: false, error: '' };
+  return state.sitaara;
+}
+async function loadSitaara(force) {
+  var st = sitaaraState();
+  if (st.loading || (st.data && !force)) return;
+  st.loading = true; st.error = '';
+  try {
+    var out = await postJson({ type: 'sitaaraData', sessionToken: state.sessionToken });
+    if (!out || !out.ok) {
+      st.error = out && out.error === 'session_expired'
+        ? 'Session expired — please login again.' : 'Sitaara data could not load. Please try again.';
+    } else st.data = out;
+  } catch (e) { st.error = 'Sitaara data could not load. Please check your internet connection.'; }
+  st.loading = false;
+  if (state.section === 'sitaara') renderSection();
+}
+async function saveSitaaraInsurance() {
+  var el = $('sitaara-insurance');
+  var pct = el ? Number(el.value) : NaN;
+  if (!(pct >= 0 && pct <= 100)) { toast('Insurance penetration % sahi dalen (0-100).'); return; }
+  try {
+    var out = await postJson({ type: 'sitaaraSaveInsurance',
+      sessionToken: state.sessionToken, insurancePct: pct });
+    if (!out || !out.ok) { toast('Save nahi huva. Dobara try karen.'); return; }
+    sitaaraState().data = out;
+    toast('Insurance penetration save ho gaya.');
+    renderSection();
+  } catch (e) { toast('Save nahi huva. Internet check karen.'); }
+}
+function renderSitaara() {
+  if (!isAdmin()) return '<div class="empty">Sitaara Tracker is visible to the MD only.</div>';
+  var st = sitaaraState();
+  if (!st.data && !st.loading && !st.error) loadSitaara(false);
+  if (st.loading && !st.data) return '<div class="empty">Sitaara data load ho raha hai...</div>';
+  if (st.error && !st.data) return '<div class="empty">' + esc(st.error) +
+    ' <button class="btn secondary" onclick="loadSitaara(true)">Retry</button></div>';
+  var d = st.data || {};
+  var pct = d.firstSlab ? Math.min(100, Math.round(d.disbursed / d.firstSlab * 1000) / 10) : 0;
+  var ins = d.insurancePct;
+  var insOk = ins != null && ins >= d.insuranceNeed;
+  var html = '<div class="row between"><h2>Sitaara JFM Tracker (MD only)</h2>' +
+    '<button class="btn secondary" onclick="loadSitaara(true)">Refresh</button></div>' +
+    '<p class="muted">Sitaara Housing Finance contest: 1 January – 31 March 2027. ' +
+    'Disbursed total LoanBox ke Sitaara case se apne aap judta hai.</p>';
+  html += '<div class="grid cards">' +
+    '<div class="card stat"><b>' + fmtRs(d.disbursed || 0) + '</b><span>Disbursed (' + (d.disbursedFiles || 0) + ' files)</span></div>' +
+    '<div class="card stat"><b>' + fmtRs(d.firstSlab || 0) + '</b><span>First slab target</span></div>' +
+    '<div class="card stat"><b>' + fmtRs(d.remaining || 0) + '</b><span>Remaining</span></div>' +
+    '<div class="card stat"><b>' + fmtRs(d.perDay || 0) + '</b><span>Per day needed (' + (d.daysLeft || 0) + ' days left)</span></div>' +
+    '<div class="card stat"><b>' + fmtRs(d.pipeline || 0) + '</b><span>Sanction pipeline (' + (d.pipelineFiles || 0) + ' files)</span></div>' +
+    '</div>';
+  html += '<div class="card"><h3 style="margin-top:0">Slab 1 progress — ' + pct + '%</h3>' +
+    '<div style="background:#eee;border-radius:8px;height:18px;overflow:hidden">' +
+    '<div style="background:#1d7a3a;height:18px;width:' + pct + '%"></div></div>' +
+    '<p class="muted small">Sanction pipeline disbursed ho jaye to remaining sirf ' +
+    fmtRs(Math.max(0, (d.remaining || 0) - (d.pipeline || 0))) + ' bachega.</p></div>';
+  var monthNames = { '2027-01': 'January', '2027-02': 'February', '2027-03': 'March' };
+  html += '<div class="card"><h3 style="margin-top:0">Month-wise (target Rs. 50 lakh/month)</h3>' +
+    Object.keys(monthNames).map(function (ym) {
+      var v = (d.months && d.months[ym]) || 0;
+      return '<div class="row between"><span>' + monthNames[ym] + '</span><b>' +
+        fmtRs(v) + '</b></div>';
+    }).join('') + '</div>';
+  html += '<div class="card"><h3 style="margin-top:0">Contest conditions</h3>' +
+    '<p>Insurance penetration shart: <b>' + d.insuranceNeed + '%</b>. Abhi: ' +
+    (ins == null ? '<b>not entered</b>'
+      : '<b style="color:' + (insOk ? '#1d7a3a' : '#b3261e') + '">' + ins + '%</b>' +
+        (insOk ? ' — shart poori' : ' — shart se kam hai')) + '</p>' +
+    '<div class="row"><input id="sitaara-insurance" type="number" step="0.01" min="0" max="100" ' +
+    'style="width:160px" placeholder="Insurance %" value="' + (ins == null ? '' : ins) + '">' +
+    '<button class="btn" onclick="saveSitaaraInsurance()">Save</button></div>' +
+    '<p class="warn-box" style="margin-top:10px">Mail mein partner code khaali tha — ' +
+    'Sitaara RM se confirm kar lein ki target aapke code par hi ginega.</p></div>';
+  html += '<div class="card"><h3 style="margin-top:0">Reward slabs</h3>' +
+    (d.slabs || []).map(function (sl) {
+      var left = Math.max(0, sl.from - (d.disbursed || 0));
+      return '<div class="row between"><span>' + fmtRs(sl.from) + '+ — ' + esc(sl.reward) +
+        '</span><b>' + (left ? fmtRs(left) + ' remaining' : 'Achieved') + '</b></div>';
+    }).join('') + '</div>';
+  if (d.files && d.files.length) {
+    html += '<div class="card"><h3 style="margin-top:0">Sitaara disbursed files</h3>' +
+      d.files.map(function (f) {
+        return '<div class="row between"><span>' + esc(f.customer || f.id) +
+          ' <span class="muted small">' + esc(f.date) + '</span></span><b>' +
+          fmtRs(f.amount) + '</b></div>';
+      }).join('') + '</div>';
+  } else {
+    html += '<div class="card">Abhi koi Sitaara disbursed file nahi hai. ' +
+      'Case mein Bank = Sitaara Housing Finance, stage Disbursement aur disbursement date ' +
+      '1 Jan–31 Mar 2027 hote hi yahan apne aap jud jayega.</div>';
+  }
+  return html;
+}
+
+/* ---------------- Customer lead link share ----------------
+   Staff/telecaller/DSA apna ref wala link WhatsApp se
+   customer ko bhejega; customer form bharega, lead seedha
+   LoanBox mein aayegi aur bhejne wale ka naam dikhega.
+   Social media ke liye ref=INSTAGRAM / ref=FACEBOOK. */
+function myLeadLink() {
+  var ref = state.user ? String(state.user.id || '') : '';
+  return 'https://wasurekha.com/apply.html?ref=' + encodeURIComponent(ref);
+}
+function shareLeadLink() {
+  var link = myLeadLink();
+  var msg = 'Namaste, main Wasurekha Property & Loans, Amravati se bol raha/rahi hoon. ' +
+    'Loan ke liye apni basic jaankari is form mein bhar dein, hamari team aapko call karegi: ' + link;
+  openModal(modalHead('Share Lead Link') +
+    '<p>Ye aapka apna link hai. Customer form bharega to lead seedha LoanBox mein aayegi ' +
+    'aur aapka naam lead par dikhega.</p>' +
+    '<div class="note-box" style="word-break:break-all">' + esc(link) + '</div>' +
+    '<div class="row" style="margin-top:12px">' +
+    '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      encodeURIComponent(msg) + '">Share on WhatsApp</a>' +
+    '<button class="btn secondary" onclick="copyLeadLink()">Copy Link</button>' +
+    '<button class="btn secondary" onclick="closeModal()">Close</button></div>' +
+    (isAdmin() ? '<p class="muted small" style="margin-top:10px">Social media ke liye: ' +
+      'Instagram bio mein https://wasurekha.com/apply.html?ref=INSTAGRAM aur ' +
+      'Facebook par https://wasurekha.com/apply.html?ref=FACEBOOK lagayein.</p>' : ''));
+}
+function copyLeadLink() {
+  var link = myLeadLink();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(function () { toast('Link copy ho gaya.'); },
+      function () { toast(link); });
+  } else toast(link);
+}
+
 function renderLeads() {
   var f = state.filters;
   var all = visibleLeads();
@@ -4198,7 +4335,8 @@ function renderLeads() {
     return true;
   });
   var html = '<div class="row between"><h2>' + (isPartner() ? 'My Leads' : 'Lead Management') + '</h2>' +
-    '<button class="btn" onclick="openLeadForm()">Create Lead</button></div>';
+    '<div class="row"><button class="btn secondary" onclick="shareLeadLink()">Share Lead Link</button>' +
+    '<button class="btn" onclick="openLeadForm()">Create Lead</button></div></div>';
   html += '<div class="subtabs">' +
     '<button class="' + (state.leadView === 'all' ? 'active' : '') + '" onclick="state.leadView=\'all\';renderSection()">' + (isPartner() ? 'My Leads' : 'All Leads') + ' (' + all.length + ')</button>' +
     '<button class="' + (state.leadView === 'mine' ? 'active' : '') + '" onclick="state.leadView=\'mine\';renderSection()">Added by Me (' + myDaliLeads().length + ')</button></div>';

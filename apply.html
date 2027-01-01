@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Enquiry — Wasurekha Property &amp; Loans, Amravati</title>
+<meta name="description" content="Fill a short loan enquiry form. Wasurekha Property & Loans, Amravati will call you back. Home Loan, LAP, Personal, Business and Used Car loans.">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f7f2ee;color:#2b1020}
+  .wrap{max-width:520px;margin:0 auto;padding:18px 14px 40px}
+  .brand{text-align:center;padding:14px 0 4px}
+  .brand h1{margin:0;font-size:26px;letter-spacing:.5px;color:#701a08}
+  .brand h1 span{color:#1d7a3a}
+  .brand p{margin:4px 0 0;color:#6b5560;font-size:14px}
+  .card{background:#fff;border:1px solid #ead9d2;border-radius:16px;padding:20px 18px;margin-top:16px;box-shadow:0 4px 18px rgba(112,26,8,.08)}
+  .card h2{margin:0 0 4px;font-size:20px}
+  .sub{color:#6b5560;font-size:14px;margin:0 0 16px}
+  label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+  input[type=text],input[type=tel],input[type=number]{width:100%;padding:12px;border:1.5px solid #d8c4bb;border-radius:10px;font-size:16px;background:#fffdfb}
+  input:focus{outline:2px solid #e8641c;border-color:#e8641c}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .chip{border:1.5px solid #d8c4bb;background:#fffdfb;border-radius:999px;padding:9px 14px;font-size:14px;cursor:pointer}
+  .chip.sel{background:#701a08;color:#fff;border-color:#701a08}
+  .consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:14px;color:#4a3540}
+  .consent input{width:20px;height:20px;margin-top:1px;flex:none}
+  .btn{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:#1d7a3a;color:#fff;font-size:17px;font-weight:700;cursor:pointer}
+  .btn:disabled{background:#9db8a5;cursor:wait}
+  .err{display:none;margin-top:14px;background:#fff0f0;border:1px solid #f0c4c4;color:#8c1d18;border-radius:10px;padding:11px 13px;font-size:14px}
+  .ok{display:none;text-align:center;padding:26px 10px}
+  .ok .tick{width:64px;height:64px;border-radius:50%;background:#1d7a3a;color:#fff;font-size:34px;line-height:64px;margin:0 auto 14px}
+  .foot{text-align:center;color:#6b5560;font-size:13px;margin-top:18px;line-height:1.7}
+  .foot a{color:#701a08;font-weight:600;text-decoration:none}
+  .hp{position:absolute;left:-9999px;top:-9999px;height:1px;width:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">
+    <h1>WASUREKHA <span>PROPERTY &amp; LOANS</span></h1>
+    <p>Amravati &bull; Home Loan &bull; LAP &bull; Personal &bull; Business &bull; Used Car</p>
+  </div>
+  <div class="card" id="form-card">
+    <h2>Loan Enquiry Form</h2>
+    <p class="sub">Fill your basic details. Our team will call you back. No documents needed now.</p>
+    <form id="lead-form" novalidate>
+      <label for="f-name">Full Name *</label>
+      <input type="text" id="f-name" autocomplete="name" maxlength="80" placeholder="Your full name">
+      <label for="f-phone">Mobile Number (WhatsApp) *</label>
+      <input type="tel" id="f-phone" autocomplete="tel" inputmode="numeric" maxlength="13" placeholder="10-digit mobile number">
+      <label>Which loan do you need? *</label>
+      <div class="chips" id="f-products">
+        <button type="button" class="chip" data-v="Home Loan">Home Loan</button>
+        <button type="button" class="chip" data-v="Loan Against Property (LAP)">Loan Against Property</button>
+        <button type="button" class="chip" data-v="Personal Loan">Personal Loan</button>
+        <button type="button" class="chip" data-v="Business &amp; MSME Loan">Business Loan</button>
+        <button type="button" class="chip" data-v="Used Car Loan">Used Car Loan</button>
+      </div>
+      <label for="f-amount">Loan Amount (approx., Rs.)</label>
+      <input type="number" id="f-amount" inputmode="numeric" min="0" placeholder="e.g. 500000">
+      <label for="f-city">City</label>
+      <input type="text" id="f-city" maxlength="60" placeholder="e.g. Amravati" value="Amravati">
+      <div class="hp" aria-hidden="true">
+        <label for="f-website">Website</label>
+        <input type="text" id="f-website" tabindex="-1" autocomplete="off">
+      </div>
+      <div class="consent">
+        <input type="checkbox" id="f-consent">
+        <span>I agree that Wasurekha Property &amp; Loans may call or WhatsApp me about my loan enquiry. *</span>
+      </div>
+      <div class="err" id="f-err"></div>
+      <button class="btn" type="submit" id="f-submit">Submit Enquiry</button>
+    </form>
+  </div>
+  <div class="card ok" id="ok-card">
+    <div class="tick">&#10003;</div>
+    <h2>Thank you!</h2>
+    <p class="sub">Your enquiry has reached Wasurekha Property &amp; Loans.<br>Our team will call you shortly.</p>
+  </div>
+  <p class="foot">
+    Wasurekha Property &amp; Loans, Amravati<br>
+    Call: <a href="tel:+918411908886">8411908886</a> &bull; <a href="tel:+918600565332">8600565332</a><br>
+    <a href="https://wasurekha.com/">wasurekha.com</a>
+  </p>
+</div>
+<script>
+(function () {
+  var API_URL = 'https://wasurekha-loanbox.wasurekha.workers.dev';
+  var ref = '';
+  try { ref = new URLSearchParams(location.search).get('ref') || ''; } catch (e) { ref = ''; }
+  var product = '';
+  var chips = document.querySelectorAll('#f-products .chip');
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      chips.forEach(function (c) { c.classList.remove('sel'); });
+      chip.classList.add('sel');
+      product = chip.getAttribute('data-v');
+    });
+  });
+  function showErr(msg) {
+    var el = document.getElementById('f-err');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+  document.getElementById('lead-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    document.getElementById('f-err').style.display = 'none';
+    var name = document.getElementById('f-name').value.trim();
+    var phone = document.getElementById('f-phone').value.replace(/[^0-9]/g, '').slice(-10);
+    var amount = Number(document.getElementById('f-amount').value) || 0;
+    var city = document.getElementById('f-city').value.trim();
+    var consent = document.getElementById('f-consent').checked;
+    if (name.length < 2) { showErr('Please enter your full name.'); return; }
+    if (!/^[6-9][0-9]{9}$/.test(phone)) { showErr('Please enter a valid 10-digit mobile number.'); return; }
+    if (!product) { showErr('Please select which loan you need.'); return; }
+    if (!consent) { showErr('Please tick the consent box so we can call you.'); return; }
+    var btn = document.getElementById('f-submit');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'publicLeadSubmit', name: name, phone: phone, product: product,
+        amount: amount, city: city, consent: true, ref: ref,
+        website: document.getElementById('f-website').value
+      })
+    }).then(function (r) { return r.json(); }).then(function (out) {
+      if (out && out.ok) {
+        document.getElementById('form-card').style.display = 'none';
+        document.getElementById('ok-card').style.display = 'block';
+        window.scrollTo(0, 0);
+      } else if (out && out.error === 'rate_limited') {
+        btn.disabled = false; btn.textContent = 'Submit Enquiry';
+        showErr('You have already sent this enquiry. Our team will call you. For urgent help, call 8411908886.');
+      } else {
+        btn.disabled = false; btn.textContent = 'Submit Enquiry';
+        showErr('Something went wrong. Please check your details and try again, or call 8411908886.');
+      }
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'Submit Enquiry';
+      showErr('Network problem. Please try again, or call 8411908886.');
+    });
+  });
+})();
+</script>
+</body>
+</html>
