@@ -525,7 +525,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-01-calendar-disb-email-v26'
+  APP_VERSION: '2027-01-01-lunch-gap-v27'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -2938,6 +2938,7 @@ function dialerAdvancedHtml(rows, totals, range) {
     '<h3 style="margin-top:16px">Advanced Telecaller Report</h3>' +
     '<p class="muted small">Check means Interested/Callback was saved with ' +
     'talk time under 10 seconds. Longest Gap over 30 minutes is marked red. ' +
+    'Lunch time (2:00–2:30 PM) is not counted in the gap. ' +
     'Talk time is approximate.</p>';
   html += rows.map(function (r) {
     var gap = Number(r.longestGapSeconds) || 0;
