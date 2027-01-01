@@ -927,6 +927,17 @@ function waBtn(phone, text) {
   return '<a class="btn icon-btn wa" title="WhatsApp" aria-label="WhatsApp" target="_blank" rel="noopener" href="' + url + '">' + ICONS.wa + '</a>';
 }
 function callBtn(phone) { var m = mobile10(phone); return m.length === 10 ? '<a class="btn icon-btn call" title="Call" aria-label="Call" href="tel:+91' + m + '">' + ICONS.call + '</a>' : ''; }
+/* Lead jahan bhi dikhe, wahan se edit (user, 2027-01-01:
+   "koi bhi lead kahin se bhi edit hona chahiye"). Ye button
+   Leads, Today's Work, dashboard TAT, pending popup aur case
+   detail — sab jagah wahi Edit Lead form kholta hai. Dikhne
+   ki seema wahi purani: jo lead user ko dikhti hai, wahi
+   edit hogi; server bhi wahi rok lagata hai. */
+function leadEditBtn(id) {
+  if (!id) return '';
+  return '<button class="btn small secondary" onclick="openLeadForm(\'' +
+    escJs(id) + '\')">\u270e Edit Lead</button>';
+}
 function stageBadge(stage) {
   stage = displayStage(stage);
   var cls = stage === 'Disbursement' || stage === 'Payout' ? '' : stage === 'Rejected' ? 'red' : stage === 'Sanction' ? 'navy' : 'amber';
@@ -4238,13 +4249,15 @@ function renderReminder() {
     (isAdmin() ? ', payout aur invoice' : '') + '.</p>';
   if (!items.length) return html + '<div class="empty">No follow-ups, PDD or DPD pending today.</div>';
   html += items.map(function (it) {
-    var open = it.caseId ? 'openCaseDetail(\'' + escJs(it.caseId) + '\')'
+    var open = it.leadId ? 'openLeadForm(\'' + escJs(it.leadId) + '\')'
+      : it.caseId ? 'openCaseDetail(\'' + escJs(it.caseId) + '\')'
       : it.section ? 'showSection(\'' + it.section + '\')' : 'showSection(\'leads\')';
     return '<div class="list-item"><div class="row between"><div><b>' + esc(it.title) + '</b> ' +
       '<span class="badge ' + (it.overdue ? 'red' : 'amber') + '">' + esc(it.kind) + '</span>' +
       '<div class="muted small">' + esc(it.sub) + ' • Date: ' + esc(it.date) + (it.overdue ? ' (overdue)' : '') + '</div></div>' +
       '<div class="row">' + waBtn(it.phone) + callBtn(it.phone) +
-      '<button class="btn small secondary" onclick="' + open + '">Kholein</button></div></div></div>';
+      '<button class="btn small secondary" onclick="' + open + '">' +
+      (it.leadId ? '\u270e Edit Lead' : 'Kholein') + '</button></div></div></div>';
   }).join('');
   return html;
 }
@@ -4490,7 +4503,7 @@ function leadCard(l) {
     (isPartner() ? '' : '<select style="width:auto" onchange="assignLead(\'' + escJs(l.id) + '\',this.value)">' + staffOpts + '</select>') +
     '<input type="date" style="width:auto" value="' + esc(l.followUpDate || '') + '" onchange="updateLeadFollowup(\'' + escJs(l.id) + '\',this.value)">' +
     (isPartner() ? '' : iconBtn('punch', 'Punch Case', "convertLeadToCase('" + escJs(l.id) + "')")) +
-    iconBtn('edit', 'Edit Lead', "openLeadForm('" + escJs(l.id) + "')") +
+    leadEditBtn(l.id) +
     (isCEO() ? '' : iconBtn('del', 'Delete Lead', "confirmDelete('Lead','deleteLead','" + escJs(l.id) + "')")) +
     '</div></div>';
 }
@@ -4884,9 +4897,10 @@ function lastJustHtml(f) {
     esc(j.byName || '') + ' • ' + esc(String(j.at || '').slice(0, 10)) + '</span></div>';
 }
 function fileOpenBtn(f, label) {
-  var fn = f.kase ? 'openCaseDetail(\'' + escJs(f.kase.id) + '\')'
-    : 'openLeadForm(\'' + escJs(f.lead.id) + '\')';
-  return '<button class="btn small" onclick="' + fn + '">' + (label || 'Open') + '</button>';
+  if (!f.kase && f.lead) return leadEditBtn(f.lead.id);
+  var fn = 'openCaseDetail(\'' + escJs(f.kase.id) + '\')';
+  return '<button class="btn small" onclick="' + fn + '">' + (label || 'Open') + '</button>' +
+    (f.lead ? leadEditBtn(f.lead.id) : '');
 }
 /* Snooze: popup baar-baar pareshan na kare. */
 function pendingSnoozeMap() {
@@ -5387,6 +5401,9 @@ function openCaseDetail(id, tab) {
   }
 }
 function caseInfoHtml(c) {
+  var linkedLead = visibleLeads().filter(function (l) {
+    var k = caseForLead(l); return k && String(k.id) === String(c.id);
+  })[0] || null;
   return '<div class="kv">' +
     '<b>Mobile</b><span>' + esc(c.phone || '—') + '</span>' +
     '<b>Bank</b><span>' + esc(c.bank || '—') + (c.lan ? ' • LAN ' + esc(c.lan) : '') + '</span>' +
@@ -5407,6 +5424,7 @@ function caseInfoHtml(c) {
     '<div class="row" style="margin-top:10px">' +
     '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Save Stage</button>' +
     (isPartner() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
+    (linkedLead ? leadEditBtn(linkedLead.id) : '') +
     (c.draft && !isPartner() ? '<button class="btn warn" onclick="publishDraft(\'' + escJs(c.id) + '\');closeModal()">Confirm Draft</button>' : '') +
     (isPartner() || isCEO() ? '' : '<button class="btn danger" onclick="confirmDelete(\'Case ' + escJs(c.id) + '\',\'deleteCase\',\'' + escJs(c.id) + '\')">Delete</button>') +
     '</div>';
