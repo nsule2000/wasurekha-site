@@ -589,7 +589,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-02-shrutika-hr-v36'
+  APP_VERSION: '2027-01-02-bank-employee-v37'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -601,7 +601,11 @@ var DEPARTMENTS = ['HL/LAP', 'PL/BL', 'Used Car Loan', 'Back Office', 'Sales', '
 /* CEO staff role hai, department nahi — Staff Management mein
    department 'CEO' chunne se CEO access milega (MD ke neeche,
    saare department; payout/GST/Sitaara sirf MD). */
-var STAFF_DEPARTMENTS = DEPARTMENTS.concat(['CEO']);
+/* Bank Employee (user, 2027-01-02): department mein alag
+   option — bank ka employee, use sirf usi bank ki file
+   dikhegi jo uske bank mein login hui hai, poora
+   department nahi. Bank chunna lazmi hai. */
+var STAFF_DEPARTMENTS = DEPARTMENTS.concat(['CEO', 'Bank Employee']);
 /* Code / DSA channel — file kis code mein login hui.
    Staff ko sirf code ka naam dikhta hai; payout % sirf MD ko
    (server staff/DSA ko grid bhejta hi nahi). */
@@ -622,7 +626,7 @@ function normalizeDept(d) {
   var map = { 'Operations': 'Back Office', 'Accounting': 'Back Office', 'Office Boy': 'Back Office',
     'Team / Field & Sales': 'Sales', 'Telecalling': 'Telecaller', 'HL': 'HL/LAP', 'LAP': 'HL/LAP',
     'PL': 'PL/BL', 'BL': 'PL/BL', 'Used Car': 'Used Car Loan', 'Car Loan': 'Used Car Loan',
-    'CEO': 'CEO' };
+    'CEO': 'CEO', 'Bank Employee': 'Bank Employee' };
   return map.hasOwnProperty(d) ? map[d] : '';
 }
 function productDept(product) {
@@ -669,6 +673,9 @@ function staffCanSeeDept(dept, u) {
   u = u || state.user;
   if (!u) return false;
   if (typeof isBankExecutive === 'function' && isBankExecutive(u)) {
+    /* Bank Employee ka department kisi case se nahi milta;
+       uski filein pehle hi bank se chhanti hui aati hain. */
+    if (normalizeDept(u.dept) === 'Bank Employee') return true;
     return normalizeDept(dept) === normalizeDept(u.dept);
   }
   if (isCEO(u)) return true; /* CEO: saare department */
@@ -1061,10 +1068,14 @@ function canSeeAllDepts() { return isAdmin() || isCEO(); }
    yahi rok hai. */
 function isBankExecutive(u) {
   u = u || state.user;
-  return !!(u && u.role === 'staff' &&
-    String(u.accessType || '') === 'bank_executive' &&
-    String(u.bankName || '').trim() &&
-    DEPARTMENTS.indexOf(normalizeDept(u.dept)) !== -1);
+  if (!u || u.role !== 'staff' || !String(u.bankName || '').trim()) return false;
+  var d = normalizeDept(u.dept);
+  /* Department 'Bank Employee' ho ya Login Type Bank
+     Executive — dono mein sirf usi bank ki file. Bank ka
+     naam record mein hai to bhi yahi rok lagegi, taaki
+     galti se Staff login type reh jaye to poora
+     department na khul jaye (Shubham, 2027-01-02). */
+  return d === 'Bank Employee' || DEPARTMENTS.indexOf(d) !== -1;
 }
 function bankTokens(v) {
   return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
@@ -1087,9 +1098,12 @@ function caseBanks(c) {
 }
 function bankExecVisibleCase(c, u) {
   u = u || state.user;
-  return isBankExecutive(u) && !!c && !c.deleted &&
-    caseDept(c) === normalizeDept(u.dept) &&
-    caseBanks(c).some(function (b) { return bankMatches(b, u.bankName); });
+  if (!isBankExecutive(u) || !c || c.deleted) return false;
+  /* Bank Employee: sirf usi bank mein login hui file.
+     Department bandha executive: department + bank dono. */
+  if (normalizeDept(u.dept) !== 'Bank Employee' &&
+      caseDept(c) !== normalizeDept(u.dept)) return false;
+  return caseBanks(c).some(function (b) { return bankMatches(b, u.bankName); });
 }
 var BANK_EXEC_SECTIONS = ['dashboard', 'reminder', 'cases', 'documents',
                           'disbursement', 'pdd'];
@@ -1862,7 +1876,7 @@ function showForcedPasswordChange(user) {
   $('logout-btn').classList.remove('hidden');
   $('bottom-nav').innerHTML = '';
   if (state.user) {
-    var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+    var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? (normalizeDept(state.user.dept) === 'Bank Employee' ? 'Bank Employee • ' + state.user.bankName : 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept) : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
     $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
     $('user-chip').classList.remove('hidden');
     $('password-change-note').textContent = state.user.name +
@@ -2198,7 +2212,7 @@ function startSession() {
   document.body.classList.remove('login-mode');
   $('app-view').classList.remove('hidden');
   $('logout-btn').classList.remove('hidden');
-  var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
+  var roleLabel = isAdmin() ? 'MD / Admin' : isCEO() ? 'CEO' : isBankExecutive() ? (normalizeDept(state.user.dept) === 'Bank Employee' ? 'Bank Employee • ' + state.user.bankName : 'Bank Executive • ' + state.user.bankName + ' • ' + state.user.dept) : isPartner() ? 'DSA Partner' : 'Staff • ' + (state.user.dept || 'No department');
   $('user-chip').innerHTML = '<b>' + esc(state.user.name) + '</b><br>' + esc(roleLabel) + ' • ' + esc(state.user.id);
   $('user-chip').classList.remove('hidden');
   refreshSaveStatus();
@@ -7544,13 +7558,14 @@ function renderStaff() {
     '<button class="btn" onclick="openStaffForm()">+ Staff Add</button></div>' +
     '<p class="muted">Six departments: ' + DEPARTMENTS.join(', ') + '. Staff see only their department leads and cases. ' +
     'Department <b>CEO</b> chunne se woh MD ke neeche saare department dekhega — payout/GST/Sitaara/salary sirf MD ko dikhega. ' +
+    'Bank ke employee ke liye Department mein <b>Bank Employee</b> aur uska Bank chunen — use sirf usi bank mein login hui file dikhegi, poora department nahi. ' +
     '<b>Bank Executive</b> login ke liye Login Type mein Bank Executive, uska Department aur Bank chunen — use sirf usi department aur usi bank ki file dikhegi.</p>';
   if (!state.db.staff.length) return html + '<div class="empty">No staff yet.</div>';
   return html + state.db.staff.map(function (s) {
     return '<div class="list-item"><div class="row between"><div><b>' + esc(s.name) + '</b> ' +
       '<span class="badge navy">' + esc(normalizeDept(s.dept) || 'No department') + '</span> ' +
-      (s.accessType === 'bank_executive'
-        ? '<span class="badge amber">Bank Executive • ' + esc(s.bankName || '') + '</span> ' : '') +
+      ((s.accessType === 'bank_executive' || normalizeDept(s.dept) === 'Bank Employee')
+        ? '<span class="badge amber">' + (normalizeDept(s.dept) === 'Bank Employee' ? 'Bank Employee' : 'Bank Executive') + ' • ' + esc(s.bankName || '') + '</span> ' : '') +
       (s.active === false ? '<span class="badge red">Inactive</span>' : '<span class="badge">Active</span>') +
       (s.mustChangePassword ? ' <span class="badge amber">First password change pending</span>' : '') +
       '<div class="muted small">ID: ' + esc(s.id) + (s.mobile ? ' • ' + esc(s.mobile) : '') + '</div></div>' +
@@ -7571,7 +7586,7 @@ function openStaffForm(id) {
     sel('stf-dept', 'Department', STAFF_DEPARTMENTS, s ? (normalizeDept(s.dept) || DEPARTMENTS[0]) : DEPARTMENTS[0]) +
     sel('stf-access', 'Login Type', [['staff', 'Staff'], ['bank_executive', 'Bank Executive']],
         s && s.accessType === 'bank_executive' ? 'bank_executive' : 'staff') +
-    sel('stf-bank', 'Bank (Bank Executive ke liye)', [''].concat(BANKS), s ? (s.bankName || '') : '') +
+    sel('stf-bank', 'Bank (Bank Employee / Bank Executive ke liye)', [''].concat(BANKS), s ? (s.bankName || '') : '') +
     fld('stf-mobile', 'Mobile', s ? s.mobile : '', 'tel') +
     (s ? '' : fld('stf-pwd', 'First password * (at least 6 characters)', '', 'text')) +
     '</div>' + (s
@@ -7584,8 +7599,13 @@ function openStaffForm(id) {
 async function saveStaffForm(id) {
   var name = val('stf-name'), staffId = val('stf-id');
   if (!name || !staffId) { toast('Please enter name and Staff ID.'); return; }
-  if (val('stf-access') === 'bank_executive' &&
-      (DEPARTMENTS.indexOf(val('stf-dept')) === -1 || !val('stf-bank'))) {
+  var bankEmpDept = val('stf-dept') === 'Bank Employee';
+  if ((bankEmpDept || val('stf-access') === 'bank_executive') && !val('stf-bank')) {
+    toast('Bank Employee / Bank Executive ke liye Bank chunen — use sirf usi bank ki file dikhegi.');
+    return;
+  }
+  if (val('stf-access') === 'bank_executive' && !bankEmpDept &&
+      DEPARTMENTS.indexOf(val('stf-dept')) === -1) {
     toast('Bank Executive ke liye Department (CEO nahi) aur Bank dono chunen.');
     return;
   }
@@ -7601,11 +7621,13 @@ async function saveStaffForm(id) {
     state.db.staff.push(s);
   }
   s.name = name; s.dept = val('stf-dept'); s.mobile = mobile10(val('stf-mobile'));
-  s.accessType = val('stf-access') === 'bank_executive' ? 'bank_executive' : 'staff';
+  /* Department Bank Employee chuna to login apne aap bank
+     wala bandh jayega — sirf usi bank ki file dikhegi. */
+  s.accessType = (bankEmpDept || val('stf-access') === 'bank_executive')
+    ? 'bank_executive' : 'staff';
   s.bankName = s.accessType === 'bank_executive' ? val('stf-bank') : '';
-  if (s.accessType === 'bank_executive' &&
-      (DEPARTMENTS.indexOf(s.dept) === -1 || !s.bankName)) {
-    toast('Bank Executive ke liye Department (CEO nahi) aur Bank dono chunen.');
+  if (s.accessType === 'bank_executive' && !s.bankName) {
+    toast('Bank Employee / Bank Executive ke liye Bank chunen — use sirf usi bank ki file dikhegi.');
     return;
   }
   touchRecord(s);
