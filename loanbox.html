@@ -6113,12 +6113,12 @@ function caseDisbHtml(c) {
     fld('db-amount', 'Disbursed amount (Rs.)', d.disbursedAmount || c.disbursedAmount || '', 'number') +
     fld('db-do', 'DO amount (Rs.)', d.doAmount || '', 'number') +
     fld('db-payment', 'Amount actually received (Rs.)', d.paymentAmount || '', 'number') +
-    sel('db-partial', 'Partial payment?', [['no', 'No — received in full'], ['yes', 'Yes — some amount is held']],
+    sel('db-partial', 'Partial payment?', [['no', 'No — received in full'], ['yes', 'Yes — some amount is hold']],
         d.partial ? 'yes' : 'no') +
     fld('db-holdreason', 'Hold reason (e.g. RC/insurance pending)', d.holdReason || '') +
     fld('db-releasedate', 'Expected release date', d.releaseDate || '', 'date') +
     txt('db-note', 'Note', d.note || '', true) + '</div>' +
-    (held > 0 ? '<div class="warn-box">Held amount: <b>' + fmtRs(held) + '</b>' +
+    (held > 0 ? '<div class="warn-box">Hold amount: <b>' + fmtRs(held) + '</b>' +
       (d.holdReason ? ' • Reason: ' + esc(d.holdReason) : '') +
       (d.releaseDate ? ' • Expected date: ' + esc(d.releaseDate) : '') + '</div>' : '') +
     '<div class="row" style="margin-top:10px"><button class="btn" onclick="saveDisbursement(\'' + escJs(c.id) + '\')">Save</button></div>' +
@@ -6640,7 +6640,7 @@ function renderDisbursement() {
   var html = '<h2>Disbursement Tracker</h2><p class="muted">DO amount, amount received, partial payment and hold reason/date.</p>';
   if (!rows.length) return html + '<div class="empty">No sanction/disbursement cases yet.</div>';
   return html + '<div class="card table-scroll"><table><tr><th>Case</th><th>Customer</th><th>Bank</th>' +
-    '<th>Disbursed</th><th>DO / Received / Held</th><th>Hold Reason</th><th>DO Status</th><th></th></tr>' +
+    '<th>Disbursed</th><th>DO / Received / Hold</th><th>Hold Reason</th><th>DO Status</th><th></th></tr>' +
     rows.map(function (c) {
       var d = c.disbursement || {};
       var held = Math.max(0, (Number(d.doAmount) || 0) - (Number(d.paymentAmount) || 0));
@@ -6873,7 +6873,7 @@ function casePayoutHtml(c) {
   var pct = p.pct != null && p.pct !== '' ? p.pct : (match ? match.pct : 0);
   var ready = pddReadyForPayout(c);
   return (ready ? '<div class="ok-box">PDD + OTC clear — ready for payout.</div>'
-                : '<div class="note-box">Note: PDD/OTC is not fully clear yet. Payout may be held.</div>') +
+                : '<div class="note-box">Note: PDD/OTC is not fully clear yet. Payout may be hold.</div>') +
     (match ? '<div class="note-box">Grid match: <b>' + esc(match.row.channel || '—') + '</b> • ' +
       esc(match.row.bank || '') + (match.row.slab ? ' • ' + esc(match.row.slab) : '') +
       (match.row.codeNo ? ' • Code No. ' + esc(match.row.codeNo) : '') +
