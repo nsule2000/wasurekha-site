@@ -4981,12 +4981,19 @@ function myPendingFiles(nowMs) {
     return staffCanSeeDept(f.dept, u) || String(f.staffId || '') === String(u.id);
   });
 }
+/* File tab tak LIVE jab tak Reject ya Disbursement na ho
+   (user, 2027-01-02). TAT khatam ho to bhi file live
+   rahegi, delay ke din laal badge mein dikhenge. */
 function tatBadgeHtml(f) {
   if (f.closed) return '';
-  if (f.remaining <= 0)
-    return ' <span class="badge red">TAT expired' + (f.remaining < 0 ? ' • ' + (-f.remaining) + ((-f.remaining) === 1 ? ' day' : ' days') + ' overdue' : '') + '</span>';
-  var cls = f.remaining <= Math.max(1, Math.round(f.tat.days * 0.15)) ? 'amber' : 'grey';
-  return ' <span class="badge ' + cls + '">' + f.remaining + (f.remaining === 1 ? ' day' : ' days') + ' left</span>';
+  var live = ' <span class="badge" style="background:#1d7a3a;color:#fff">● LIVE</span>';
+  if (f.remaining <= 0) {
+    var d = Math.max(0, -f.remaining);
+    return live + ' <span class="badge red">DELAY +' + d + (d === 1 ? ' DAY' : ' DAYS') + '</span>';
+  }
+  var cls = f.remaining <= Math.max(1, Math.round(f.tat.days * 0.15)) ? 'amber' : '';
+  return live + ' <span class="badge ' + cls + '">' + f.remaining +
+    (f.remaining === 1 ? ' DAY' : ' DAYS') + ' LEFT</span>';
 }
 function ageLabel(f) {
   if (f.hours < 72) return f.hours + (f.hours === 1 ? ' hour' : ' hours');
@@ -5186,12 +5193,20 @@ function pendingDashHtml() {
   if (!state.user || isPartner()) return '';
   var now = Date.now();
   if (!isAdmin() && !isCEO()) {
-    var mine = myPendingFiles(now);
-    if (!mine.length) return '';
-    var red = mine.some(function (f) { return f.level === 'red'; });
-    return '<div class="pend-strip' + (red ? ' red' : '') + '"><span>⚠ ' + mine.length +
-      (mine.length === 1 ? ' file is' : ' files are') + ' pending (24 hours / time limit)</span>' +
-      '<button class="btn small" onclick="checkPendingPopup(true)">View</button></div>';
+    /* Har staff ko roz yaad: pending LIVE file kitni hain
+       (user, 2027-01-02). Sirf popup wali nahi, saari live. */
+    var liveMine = allFiles(now).filter(function (f) {
+      return !f.closed && (staffCanSeeDept(f.dept, state.user) ||
+        String(f.staffId || '') === String(state.user.id) ||
+        (f.lead && isTelecallerTeamLead(f.lead, state.user)));
+    });
+    if (!liveMine.length) return '';
+    var delayed = liveMine.filter(function (f) { return f.remaining <= 0; }).length;
+    return '<div class="pend-strip' + (delayed ? ' red' : '') + '"><span>● ' + liveMine.length +
+      (liveMine.length === 1 ? ' LIVE file is' : ' LIVE files are') + ' pending' +
+      (delayed ? ' — ' + delayed + ' delayed (TAT over)' : '') +
+      '. File stays live till Reject or Disbursement.</span>' +
+      '<button class="btn small" onclick="showSection(\'reminder\')">Today’s Work</button></div>';
   }
   var files = allFiles(now).filter(function (f) { return !f.closed; });
   if (!files.length) return '';
@@ -5240,10 +5255,19 @@ function todayFilesHtml() {
     });
     return txt || 'Disbursement';
   };
-  var html = '<div class="card" style="margin:0 0 12px"><h3>Today’s Files — by time limit</h3>' +
-    '<p class="muted small" style="margin:0 0 10px">Work on the top file first. ' +
-    'Every file must move to the next stage/work today, otherwise a justification will be required tomorrow.</p>';
-  html += files.slice(0, 15).map(function (f) {
+  var deptCount = {};
+  files.forEach(function (f) { var d = f.dept || 'Other'; deptCount[d] = (deptCount[d] || 0) + 1; });
+  var delayedCount = files.filter(function (f) { return f.remaining <= 0; }).length;
+  var html = '<div class="card" style="margin:0 0 12px"><h3>Today’s Files — LIVE pending (' + files.length + ')</h3>' +
+    '<p class="muted small" style="margin:0 0 10px">Rule: a file stays <b>LIVE</b> till <b>Reject</b> or ' +
+    '<b>Disbursement</b> — even after TAT ends. Delay days show on the file. ' +
+    'Work on the top (most delayed) file first.' +
+    (delayedCount ? ' <b style="color:#c21807">' + delayedCount + ' file(s) delayed.</b>' : '') + '</p>' +
+    '<div class="row" style="margin:0 0 10px">' +
+    Object.keys(deptCount).sort().map(function (d) {
+      return '<span class="badge grey">' + esc(d) + ': ' + deptCount[d] + ' pending</span>';
+    }).join('') + '</div>';
+  html += files.map(function (f) {
     return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
       '<div class="row between"><b>' + esc(f.name) + '</b><span>' +
       (f.needsPopup ? '<span class="badge red">Pending</span>' : '') + tatBadgeHtml(f) + '</span></div>' +
