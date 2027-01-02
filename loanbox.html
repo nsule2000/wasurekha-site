@@ -2711,6 +2711,11 @@ function hrDocHtml(doc, r) {
       '<tr><td>Joining Date</td><td>' + esc(r.joining || '-') + '</td></tr>' +
       '<tr><td>Blood Group</td><td>' + esc(r.blood || '-') + '</td></tr>' +
       '<tr><td>Emergency Contact</td><td>' + esc(r.emergency || '-') + '</td></tr></table>' +
+      '<p class="small" style="text-align:left;margin-top:14px"><b>Identity Card Terms:</b> ' +
+      '1. This card is the property of WASUREKHA PROPERTY &amp; LOANS. ' +
+      '2. It must be carried during office hours and client visits. ' +
+      '3. It is non-transferable and must be surrendered upon exit. ' +
+      '4. If found, please return to the office address above.</p>' +
       '<div class="sign"><div class="small">Issue Date: ' + esc(today) + '</div>' +
       '<div style="text-align:right">' + hrSealHtml(105) + '<div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
       'For Wasurekha Property Solution<br><b>Authorised Signatory</b></div></div></div></div>');
@@ -2742,29 +2747,62 @@ function hrDocHtml(doc, r) {
   }
   if (doc === 'certificate') {
     return hrDocShell('Work Certificate — ' + r.name,
-      '<h2>Work Certificate</h2>' +
-      '<p>Ye pramanit kiya jata hai ki <b>' + esc(r.name) + '</b> Wasurekha Property Solution, Amravati mein ' +
-      '<b>' + esc(r.designation || 'staff') + '</b> (' + esc(r.dept || '-') + ' department) ke pad par ' +
-      (r.joining ? '<b>' + esc(r.joining) + '</b> se ' : '') + 'kaam kar rahe hain.</p>' +
-      '<p>Employee ID: <b>' + esc(r.empId) + '</b></p>' +
-      '<p>Ye certificate unke maangne par diya gaya hai.</p>' +
+      '<h2>Work / Experience Certificate</h2>' +
+      '<p class="small">Ref No.: WPL/HR/WC/' + esc(r.empId) + ' &nbsp;·&nbsp; Date: ' + esc(today) + '</p>' +
+      '<p><b>TO WHOMSOEVER IT MAY CONCERN</b></p>' +
+      '<p>This is to certify that <b>' + esc(r.name) + '</b> (Employee ID: <b>' + esc(r.empId) + '</b>) ' +
+      'is employed with WASUREKHA PROPERTY &amp; LOANS as <b>' + esc(r.designation || 'staff') + '</b> ' +
+      'in the ' + esc(r.dept || '-') + ' Department' +
+      (r.joining ? ' since <b>' + esc(r.joining) + '</b>' : '') + '.</p>' +
+      '<p>During the tenure of employment, the employee is responsible for client acquisition, ' +
+      'telecalling coordination, lead management, and documentation processing for various financial ' +
+      'products including Home Loans, Personal Loans, Business Loans, Loan Against Property (LAP), ' +
+      'and Used Car Loans, alongside supporting our property consultancy operations across partner ' +
+      'banks and NBFCs.</p>' +
+      '<p>We have found <b>' + esc(r.name) + '</b> to be sincere, hardworking, punctual, and dedicated ' +
+      'to the assigned duties. Conduct, character, and professional behaviour throughout the ' +
+      'association with our organization have been consistently satisfactory and commendable.</p>' +
+      '<p>We wish continued success, growth, and prosperity in all future endeavours.</p>' +
       '<div class="sign"><div class="small">Date: ' + esc(today) + '<br>Place: Amravati</div>' +
       '<div style="text-align:right">' + hrSealHtml(105) + '<div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
       'For Wasurekha Property Solution<br><b>Nitin Wasudevrao Sule</b><br>Proprietor</div></div></div>');
   }
   return hrDocShell('Joining Letter — ' + r.name,
     '<h2>Joining / Appointment Letter</h2>' +
-    '<p class="small">Date: ' + esc(today) + '</p>' +
+    '<p class="small">Ref No.: WPL/HR/JL/' + esc(r.empId) + ' &nbsp;·&nbsp; Date: ' + esc(today) + '</p>' +
+    '<p><b>To,</b><br>' + esc(r.name) + '<br>Amravati, Maharashtra</p>' +
+    '<p><b>Subject: Offer &amp; Joining Letter for the Post of ' + esc(r.designation || 'staff') + '</b></p>' +
     '<p>Dear <b>' + esc(r.name) + '</b>,</p>' +
-    '<p>Aapko Wasurekha Property Solution, Amravati mein <b>' + esc(r.designation || 'staff') +
-    '</b> (' + esc(r.dept || '-') + ' department) ke pad par niyukt kiya jata hai' +
-    (r.joining ? ', joining date <b>' + esc(r.joining) + '</b>' : '') + '.</p>' +
-    '<table><tr><td>Employee ID</td><td><b>' + esc(r.empId) + '</b></td></tr>' +
+    '<p>We are pleased to welcome you to WASUREKHA PROPERTY &amp; LOANS. Following your interview ' +
+    'and discussions with us, we are delighted to offer you the position of <b>' +
+    esc(r.designation || 'staff') + '</b> in our organization. We look forward to your valuable ' +
+    'contribution to our loan advisory and property consultancy team.</p>' +
+    '<table><tr><td>Employee Name</td><td><b>' + esc(r.name) + '</b></td></tr>' +
+    '<tr><td>Employee ID</td><td><b>' + esc(r.empId) + '</b></td></tr>' +
+    '<tr><td>Designation / Department</td><td>' + esc(r.designation || '-') + ' | ' + esc(r.dept || '-') + ' Department</td></tr>' +
+    '<tr><td>Date of Joining</td><td>' + esc(r.joining || '-') + '</td></tr>' +
+    '<tr><td>Work Location &amp; Hours</td><td>Amravati | 10:00 AM to 6:30 PM (Mon–Sat)</td></tr>' +
     '<tr><td>Monthly Gross Salary</td><td>' + fmtRs(r.gross) + '</td></tr>' +
     '<tr><td>Basic / DA</td><td>' + fmtRs(r.basic) + '</td></tr>' +
     '<tr><td>Special Allowance</td><td>' + fmtRs(r.special) + '</td></tr></table>' +
-    '<p class="small">Probation / notice period aur baki shartein MD ke tay karne par alag se batayi jayengi. ' +
-    'Office ke niyam aur HR policy ka palan karna hoga.</p>' +
+    '<p><b>Key Terms &amp; Conditions of Employment:</b></p>' +
+    '<p class="small"><b>• Remuneration:</b> Your monthly gross salary will be ' + fmtRs(r.gross) +
+    ', payable on or before the 5th of every following month, plus performance-based incentives ' +
+    'as per company policy.</p>' +
+    '<p class="small"><b>• Probation Period:</b> You will be on probation for a period of 3 (three) ' +
+    'months from the date of joining. Upon satisfactory performance, your employment will be ' +
+    'confirmed in writing.</p>' +
+    '<p class="small"><b>• Roles &amp; Responsibilities:</b> Handling client inquiries, telecalling ' +
+    'follow-ups, documentation coordination for Home Loans, Personal Loans, Business Loans, Loan ' +
+    'Against Property (LAP), and Used Car Loans, and maintaining daily CRM/lead tracker updates.</p>' +
+    '<p class="small"><b>• Confidentiality:</b> All client records, bank/NBFC payout sheets, lead ' +
+    'databases, and internal processes are strictly confidential and must not be shared outside ' +
+    'the company during or after your tenure.</p>' +
+    '<p class="small"><b>• Notice Period:</b> Either party may terminate this employment by giving ' +
+    '30 (thirty) days\' prior written notice or salary in lieu thereof.</p>' +
+    '<p class="small"><b>Documents Required at Joining:</b> Aadhaar Card, PAN Card, Educational ' +
+    'Certificates, 2 Passport-Size Photos, Bank Passbook/Cancelled Cheque, and Previous Experience ' +
+    'Letter (if applicable).</p>' +
     '<div class="sign"><div class="small">Accepted by:<br><br>__________________<br>' + esc(r.name) + '</div>' +
     '<div style="text-align:right">' + hrSealHtml(105) + '<div style="border-top:1px solid #241016;padding-top:4px" class="small">' +
     'For Wasurekha Property Solution<br><b>Nitin Wasudevrao Sule</b><br>Proprietor</div></div></div>');
