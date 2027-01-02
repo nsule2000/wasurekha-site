@@ -184,8 +184,42 @@ td{padding:8px 6px;border-bottom:1px solid #eef2f7;vertical-align:top}
 .tat-bar i{display:block;height:100%;background:linear-gradient(90deg,#159a12,#7ac70c)}
 .tat-bar i.amber{background:linear-gradient(90deg,#f5b301,#f07d00)}
 .tat-bar i.red{background:linear-gradient(90deg,#e33,#c21807)}
-.pend-md-row{border:1px solid var(--line);border-left:6px solid #159a12;border-radius:12px;
- padding:10px 12px;margin:0 0 9px;background:#fff}
+.pend-md-row{border:1px solid var(--line);border-left:6px solid #159a12;border-radius:10px;
+ padding:7px 10px;margin:0 0 7px;background:#fff}
+/* Compact pending card + clickable counts (sample approved 2027-01-02):
+   card aadhi height ka, count par click = wahi files. */
+.pend-c-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.pend-c-top b{font-size:14.5px;color:#241016}
+.pend-c-meta{font-size:12px;color:var(--muted);line-height:1.35}
+.pend-c-reasons{font-size:12.5px;font-weight:800;color:#b81e06;line-height:1.35;margin-top:1px}
+.pend-c-work{font-size:12px;font-weight:900;color:#701a08;line-height:1.35}
+.pend-c-mid{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.tat-bar.slim{height:6px;width:150px;flex:0 1 150px;margin:0}
+.pend-c-dayinfo{font-size:12px;color:var(--muted)}
+.day-pills{display:inline-flex;gap:3px;flex-wrap:wrap;margin-left:auto}
+.day-pill{font-size:10.5px;font-weight:800;border:1.5px solid #e5d5c8;border-radius:999px;
+ padding:1px 6px;background:#fff;color:#7a5a4a;white-space:nowrap}
+.day-pill.ok{border-color:#9fd8a8;background:#eef9ee;color:#0f6b0d}
+.day-pill.miss{border-color:#f3b8b8;background:#fdecec;color:#c21807}
+.day-pill.today{border-color:#f07d00;background:#fff4e0;color:#9a5b00}
+.day-pill.plan{border-style:dashed}
+.pend-c-bottom{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:5px}
+.pend-c-just{flex:1 1 240px;min-width:0;font-size:12px;color:#7a5410;background:#fff8e6;
+ border:1px solid #f0d9a8;border-radius:8px;padding:4px 8px;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pend-c-just.none{color:#c21807;background:#fdecec;border-color:#f3b8b8;font-weight:800}
+.pend-c-bottom .icon-btn{width:30px;height:30px}
+.pend-c-bottom .icon-btn svg{width:16px;height:16px}
+.pend-counts{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.pend-count{border:2px solid transparent;border-radius:999px;padding:7px 14px;font:inherit;
+ font-size:13.5px;font-weight:800;cursor:pointer}
+.pend-count small{font-size:11px;font-weight:700;opacity:.85}
+.pend-count.red{background:#fdecec;color:#c21807}
+.pend-count.amber{background:#fff3d6;color:#9a5b00}
+.pend-count.grey{background:#eef0f3;color:#44546a}
+.pend-count.green{background:#e3f4e3;color:#0f6b0d}
+.pend-count.on{border-color:currentColor;box-shadow:0 0 0 2px #00000014}
+.pend-showing{font-size:12.5px;color:var(--muted);margin:0 0 8px}
 .pend-md-row.amber{border-left-color:#f07d00}
 .pend-md-row.red{border-left-color:#c21807;background:#fff7f7}
 .pend-strip{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:14px;
@@ -5261,6 +5295,93 @@ async function submitJustification(rowIdx, fileId) {
   }
   toast('Justification submitted.');
 }
+/* Compact pending card (sample approved 2027-01-02): naam+badges ek line,
+   meta ek line, reason ek line, patli TAT bar + day info + chhoti day
+   patti (D1 ✓ D2 ✗) ek line, justification + button ek line.
+   Popup wala bada card (pend-row/day-strip) nahi badla. */
+function compactDayPillsHtml(f, nowMs) {
+  nowMs = nowMs || Date.now();
+  var tat = f.tat, today = dayStart(nowMs);
+  var start = dayStart(f.createdMs);
+  if (tat.working) while (!isWorkingDay(start)) start = addDays(start, 1);
+  var total = Math.max(tat.days, f.dayNo);
+  var showFrom = total > 8 ? Math.max(1, Math.min(f.dayNo - 3, total - 6)) : 1;
+  var showTo = total > 8 ? showFrom + 6 : total;
+  var byDate = {};
+  f.events.forEach(function (e) {
+    var k = dayStart(e.at).getTime();
+    if (!byDate[k]) byDate[k] = [];
+    byDate[k].push(e.label);
+  });
+  var plan = tatPlan(f.product);
+  var html = '<span class="day-pills">';
+  var cur = start, dayNo = 0, guard = 0;
+  while (dayNo < total && guard++ < 60) {
+    if (!tat.working || isWorkingDay(cur)) {
+      dayNo++;
+      if (dayNo >= showFrom && dayNo <= showTo) {
+        var labels = byDate[cur.getTime()] || [];
+        var isToday = cur.getTime() === today.getTime();
+        var isPast = cur < today;
+        var planTxt = '';
+        plan.forEach(function (pp) { if (dayNo >= pp[0] && dayNo <= pp[1]) planTxt = pp[2]; });
+        var cls, mark, txt;
+        if (labels.length) { cls = 'ok'; mark = '✓'; txt = labels[labels.length - 1]; }
+        else if (isToday) { cls = 'today'; mark = '•'; txt = 'Today: ' + (planTxt || 'make progress'); }
+        else if (isPast) { cls = 'miss'; mark = '✗'; txt = 'No progress'; }
+        else { cls = 'plan'; mark = '•'; txt = planTxt || '—'; }
+        html += '<span class="day-pill ' + cls + '" title="' +
+          esc('Day ' + dayNo + ' • ' + fmtDayShort(cur) + ' • ' + txt) + '">D' +
+          dayNo + ' ' + mark + '</span>';
+      }
+    }
+    cur = addDays(cur, 1);
+  }
+  return html + '</span>';
+}
+function compactJustHtml(f) {
+  var j = lastJustification(f);
+  if (!j) return '<span class="pend-c-just none">No justification received yet.</span>';
+  var txt = 'Justification: ' + (j.reason || '') + (j.text ? ' — ' + j.text : '') +
+    (j.byName ? ' • ' + j.byName : '') +
+    (j.at ? ' • ' + String(j.at).slice(0, 10) : '');
+  return '<span class="pend-c-just" title="' + esc(txt) + '">' + esc(txt) + '</span>';
+}
+function compactFileCardHtml(f, now, opts) {
+  opts = opts || {};
+  var pct = Math.min(100, Math.round(f.dayNo / f.tat.days * 100));
+  var barCls = f.remaining <= 0 ? 'red' : f.level === 'amber' ? 'amber' : '';
+  var sender = f.lead && leadSenderInfo(f.lead);
+  var staffTxt = sender ? sender.label + ': ' + sender.name
+    : opts.showStaff ? 'Staff: ' + (staffName(f.staffId) || f.createdByName || '—') : '';
+  return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
+    '<div class="pend-c-top"><b>' + esc(f.name) + '</b><span>' +
+    (opts.pendingBadge && f.needsPopup ? '<span class="badge red">Pending</span>' : '') +
+    '<span class="badge grey">' + esc(f.dept || '') + '</span>' + tatBadgeHtml(f) + '</span></div>' +
+    '<div class="pend-c-meta">' + esc(f.product) + ' • Stage: ' +
+    esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) +
+    (staffTxt ? ' • ' + esc(staffTxt) : '') + ' • ' + ageLabel(f) + '</div>' +
+    (opts.todayWork ? '<div class="pend-c-work">Today’s work: ' + esc(opts.todayWork) + '</div>' : '') +
+    (f.reasons.length ? '<div class="pend-c-reasons">' + f.reasons.map(esc).join(' • ') + '</div>' : '') +
+    '<div class="pend-c-mid"><span class="tat-bar slim"><i class="' + barCls +
+    '" style="width:' + pct + '%"></i></span>' +
+    '<span class="pend-c-dayinfo">Day ' + f.dayNo + '/' + f.tat.days +
+    ' • Last day: ' + esc(fmtDayShort(f.deadline)) +
+    (f.remaining > 0 ? ' • <b>' + f.remaining + (f.remaining === 1 ? ' day' : ' days') + ' left</b>'
+      : ' • <b style="color:#c21807">time limit expired</b>') + '</span>' +
+    compactDayPillsHtml(f, now) + '</div>' +
+    '<div class="pend-c-bottom">' + compactJustHtml(f) +
+    fileOpenBtn(f, opts.openLabel) + waBtn(f.phone) + callBtn(f.phone) +
+    (opts.extraBtn || '') + '</div></div>';
+}
+/* Dashboard count filter: count par click = sirf wahi files.
+   Count aur list ek hi category list se bante hain, isliye
+   count = dikhne wali files hamesha barabar. */
+var _pendDashFilter = '';
+function setPendDashFilter(k) {
+  _pendDashFilter = (!k || _pendDashFilter === k) ? '' : k;
+  renderSection();
+}
 /* Dashboard: MD ko sab file ki samay sthiti, staff ko apni pending strip. */
 function pendingDashHtml() {
   if (!state.user || isPartner()) return '';
@@ -5283,31 +5404,42 @@ function pendingDashHtml() {
   }
   var files = allFiles(now).filter(function (f) { return !f.closed; });
   if (!files.length) return '';
-  var over = files.filter(function (f) { return f.overdue; }).length;
-  var near = files.filter(function (f) { return !f.overdue && f.level !== 'ok'; }).length;
-  var noProg = files.filter(function (f) {
-    return f.reasons.join(' ').indexOf('No stage/work progress yesterday') !== -1;
-  }).length;
+  /* Category list ek hi jagah: count bhi yahi se, click par list bhi yahi —
+     dono hamesha barabar (user: yaha click karke ye file dikhana chahiye). */
+  var cats = [
+    { key: 'expired', label: 'Time expired', cls: 'red',
+      list: files.filter(function (f) { return f.overdue; }) },
+    { key: 'near', label: 'Expiring soon / pending', cls: 'amber',
+      list: files.filter(function (f) { return !f.overdue && f.level !== 'ok'; }) },
+    { key: 'noprog', label: 'No progress yesterday', cls: 'grey',
+      list: files.filter(function (f) {
+        return f.reasons.join(' ').indexOf('No stage/work progress yesterday') !== -1;
+      }) },
+    { key: 'active', label: 'Active files', cls: 'green', list: files }
+  ];
+  var chosen = null;
+  cats.forEach(function (c) { if (c.key === _pendDashFilter) chosen = c; });
   var html = '<div class="card" style="margin:0 0 12px"><h3>File Time Limit (TAT) — All Files</h3>' +
-    '<div class="row" style="margin:0 0 10px">' +
-    '<span class="badge red">Time expired: ' + over + '</span>' +
-    '<span class="badge amber">Expiring soon / pending: ' + near + '</span>' +
-    '<span class="badge grey">No progress yesterday: ' + noProg + '</span>' +
-    '<span class="badge navy">Active files: ' + files.length + '</span></div>';
-  html += files.slice(0, 12).map(function (f) {
-    return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
-      '<div class="row between"><b>' + esc(f.name) + '</b><span>' +
-      '<span class="badge grey">' + esc(f.dept || '') + '</span>' + tatBadgeHtml(f) + '</span></div>' +
-      '<div class="muted small">' + esc(f.product) + ' • Stage: ' +
-      esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) + ' • Staff: ' +
-      esc((f.lead && leadSenderInfo(f.lead)
-        ? leadSenderInfo(f.lead).label + ': ' + leadSenderInfo(f.lead).name
-        : staffName(f.staffId) || f.createdByName || '—')) + ' • ' + ageLabel(f) + '</div>' +
-      (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
-      tatBarHtml(f) + dayStripHtml(f, now) + lastJustHtml(f) +
-      '<div class="row" style="margin-top:8px">' + fileOpenBtn(f) + waBtn(f.phone) + callBtn(f.phone) + '</div></div>';
-  }).join('');
-  if (files.length > 12) html += '<div class="muted small">' + (files.length - 12) + ' more ' + ((files.length - 12) === 1 ? 'file' : 'files') + ' below.</div>';
+    '<p class="muted small" style="margin:0 0 8px">Click a count above — only those files will show below.</p>' +
+    '<div class="pend-counts">' +
+    cats.map(function (c) {
+      return '<button type="button" class="pend-count ' + c.cls +
+        (chosen && chosen.key === c.key ? ' on' : '') +
+        '" onclick="setPendDashFilter(\'' + c.key + '\')">' +
+        esc(c.label) + ': ' + c.list.length + ' <small>▸ click</small></button>';
+    }).join('') + '</div>';
+  if (chosen) {
+    html += '<p class="pend-showing">Showing: <b>' + esc(chosen.label) + ' — ' +
+      chosen.list.length + (chosen.list.length === 1 ? ' file' : ' files') + '</b> ' +
+      '<button type="button" class="btn small secondary" onclick="setPendDashFilter(\'\')">Clear</button></p>';
+    html += chosen.list.length
+      ? chosen.list.map(function (f) { return compactFileCardHtml(f, now, { showStaff: true }); }).join('')
+      : '<div class="empty">No files in this category.</div>';
+  } else {
+    html += files.slice(0, 12).map(function (f) { return compactFileCardHtml(f, now, { showStaff: true }); }).join('');
+    if (files.length > 12) html += '<div class="muted small">Showing first 12 of ' +
+      files.length + ' files — click a count above to see that category’s files.</div>';
+  }
   return html + '</div>';
 }
 /* Today's Work: aaj ki filein samay-seema ke hisaab se upar. */
@@ -5341,24 +5473,11 @@ function todayFilesHtml() {
       return '<span class="badge grey">' + esc(d) + ': ' + deptCount[d] + ' pending</span>';
     }).join('') + '</div>';
   html += files.map(function (f) {
-    return '<div class="pend-md-row ' + (f.level === 'ok' ? '' : f.level) + '">' +
-      '<div class="row between"><b>' + esc(f.name) + '</b><span>' +
-      (f.needsPopup ? '<span class="badge red">Pending</span>' : '') + tatBadgeHtml(f) + '</span></div>' +
-      '<div class="muted small">' + esc(f.product) + ' • ' + esc(f.dept || '') + ' • Stage: ' +
-      esc(f.kase ? displayStage(f.stage) : (f.lead.status || 'New')) +
-      (f.lead && leadSenderInfo(f.lead)
-        ? ' • ' + esc(leadSenderInfo(f.lead).label) + ': <b>' +
-          esc(leadSenderInfo(f.lead).name) + '</b>'
-        : canSeeAllDepts() ? ' • Staff: ' + esc(staffName(f.staffId) || f.createdByName || '—') : '') + '</div>' +
-      '<div class="small" style="font-weight:900;color:#701a08;margin-top:4px">Today’s work: ' +
-      esc(plan(f)) + '</div>' +
-      (f.reasons.length ? '<div class="pend-reasons">' + f.reasons.map(esc).join('<br>') + '</div>' : '') +
-      tatBarHtml(f) + dayStripHtml(f, now) +
-      '<div class="row" style="margin-top:8px">' + fileOpenBtn(f, 'Open File') +
-      waBtn(f.phone) + callBtn(f.phone) +
-      (f.needsPopup && !isAdmin() && !isPartner()
-        ? '<button class="btn small secondary" onclick="checkPendingPopup(true)">Give Justification</button>' : '') +
-      '</div></div>';
+    return compactFileCardHtml(f, now, {
+      pendingBadge: true, openLabel: 'Open File', todayWork: plan(f), showStaff: canSeeAllDepts(),
+      extraBtn: (f.needsPopup && !isAdmin() && !isPartner()
+        ? '<button class="btn small secondary" onclick="checkPendingPopup(true)">Give Justification</button>' : '')
+    });
   }).join('');
   return html + '</div>';
 }
