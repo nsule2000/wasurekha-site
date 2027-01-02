@@ -92,7 +92,8 @@
         button { cursor: pointer; }
         img, svg { display: block; max-width: 100%; }
 
-        .container { max-width: 1260px; margin: 0 auto; padding: 0 18px; }
+        .container { width: 100%; max-width: none; margin: 0; padding: 0 24px; }
+        @media (max-width: 640px) { .container { padding: 0 14px; } }
         .public-page-view {
             display: none;
         }
@@ -246,7 +247,7 @@
         .sp-hero { background: var(--hero-bg); color: #FFFFFF; padding: 52px 0 62px; }
         .sp-hero-grid { display: grid; grid-template-columns: 1fr; gap: 32px; align-items: center; }
         @media (min-width: 1024px) { .sp-hero-grid { grid-template-columns: 1.15fr 0.85fr; } }
-        .sp-hero-title { font-size: clamp(28px, 4vw, 44px); font-weight: 800; line-height: 1.15; margin: 14px 0 16px; }
+        .sp-hero-title { font-size: clamp(28px, 3.4vw, 54px); max-width: 1050px; font-weight: 800; line-height: 1.15; margin: 14px 0 16px; }
 
         .tab-bar { display: inline-flex; flex-wrap: wrap; gap: 6px; background: #E2E8F0; padding: 5px; border-radius: 12px; }
         .tab-btn { padding: 8px 13px; border: none; border-radius: 8px; font-size: 12px; font-weight: 700; background: transparent; color: #334155; }
@@ -457,7 +458,7 @@
                     <h1 class="sp-hero-title">
                         Used Car Loans up to <span style="color:#F59E0B;">200% Valuation</span> &amp; Home Loans Starting <span style="color:#6EE7B7;">@ 7.40% p.a.*</span>
                     </h1>
-                    <p style="font-size:15.5px;color:#E2E8F0;margin:0 0 24px;max-width:620px;">
+                    <p style="font-size:15.5px;color:#E2E8F0;margin:0 0 24px;max-width:900px;">
                         Led by Managing Director <strong>Nitin Wasudevrao Sule</strong> (15+ Years Experience), <strong>WASUREKHA Property &amp; Loans</strong> is a top <strong>Loan DSA &amp; Used Car Finance</strong> channel—specializing in <strong>Used Car Loans up to 200% valuation</strong>, high-commission DSA codes across <strong>100+ Banks &amp; NBFCs</strong>, and Home Loans starting <strong>@ 7.40% p.a.*</strong>.
                     </p>
                     <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
@@ -631,7 +632,7 @@
                     <div>
                         <span class="pill-badge badge-emerald"><span class="live-pulse"></span> Live Bank &amp; NBFC Interest Rate Matrix (<span id="live-month-matrix">JAN 2027</span>)</span>
                         <h2 class="section-title">Compare Live Interest Rates Across 45+ Banks, HFCs &amp; NBFCs</h2>
-                        <p class="section-sub" style="margin:0;">Includes latest PSU Banks (LIC HFL @ 7.40%*, Bank of Maharashtra &amp; IDFC FIRST @ 7.75%*, BOI, Union &amp; Indian Bank @ 7.85%*, Canara, UCO &amp; BOB @ 7.90%*, PNB &amp; IOB @ 7.95%*, SBI @ 8.00%* — rates checked 1 Jan 2027; where a current published rate could not be confirmed, we show Rate on request), Private Banks, HFCs &amp; Used Car NBFCs (up to 200% LTV).</p>
+                        <p class="section-sub" style="margin:0;">Includes latest PSU Banks (LIC HFL @ 7.40%*, Bank of Maharashtra &amp; IDFC FIRST @ 7.75%*, BOI, Union &amp; Indian Bank @ 7.85%*, Canara, UCO &amp; BOB @ 7.90%*, PNB &amp; IOB @ 7.95%*, SBI @ 8.00%* — rates checked 2 Jan 2027; where a current published rate could not be confirmed, we show Rate on request), Private Banks, HFCs &amp; Used Car NBFCs (up to 200% LTV).</p>
                         <p style="font-size:12px;color:#B45309;font-weight:700;margin:8px 0 0;">* All rates are indicative and may change from time to time. The final rate, LTV and approval depend on the concerned bank/NBFC's policies, eligibility, credit score, income and valuation.</p>
                     </div>
                 </div>
@@ -1304,10 +1305,10 @@
 
         var DEFAULT_LIVE_RATES = [
             /* USED CAR LOAN (UP TO 200% VALUATION) */
-            { id: 'R-01', bank: 'Cholamandalam Finance', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: null, ltv: 200, tenure: '60 Months', women: 'Fast Refinance', fee: '1.00% + GST', tatHours: 24, tatLabel: '24–48 Hrs' },
+            { id: 'R-01', bank: 'Cholamandalam Finance', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: 15.00, ltv: 200, tenure: '60 Months', women: 'Fast Refinance', fee: '1.00% + GST', tatHours: 24, tatLabel: '24–48 Hrs' },
             { id: 'R-02', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Used Car Loan (Up to 200%)', roi: 9.75, ltv: 150, tenure: '60 Months', women: 'Pre-Approved', fee: '0.50% + GST', tatHours: 48, tatLabel: '48 Hrs' },
-            { id: 'R-03', bank: 'IDFC FIRST Bank', cat: 'Private Bank', product: 'Used Car Loan (Up to 200%)', roi: null, ltv: 165, tenure: '60 Months', women: 'Digital KYC', fee: '1.00% + GST', tatHours: 24, tatLabel: '24 Hrs' },
-            { id: 'R-04', bank: 'Poonawalla Fincorp', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: null, ltv: 200, tenure: '60 Months', women: 'Zero Foreclosure*', fee: '1.00% + GST', tatHours: 24, tatLabel: '24 Hrs' },
+            { id: 'R-03', bank: 'IDFC FIRST Bank', cat: 'Private Bank', product: 'Used Car Loan (Up to 200%)', roi: 11.99, ltv: 165, tenure: '60 Months', women: 'Digital KYC', fee: '1.00% + GST', tatHours: 24, tatLabel: '24 Hrs' },
+            { id: 'R-04', bank: 'Poonawalla Fincorp', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: 11.00, ltv: 200, tenure: '60 Months', women: 'Zero Foreclosure*', fee: '1.00% + GST', tatHours: 24, tatLabel: '24 Hrs' },
             { id: 'R-05', bank: 'Mahindra Finance', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: null, ltv: 185, tenure: '60 Months', women: 'Rural & Urban', fee: '1.25% + GST', tatHours: 24, tatLabel: '24–48 Hrs' },
             { id: 'R-06', bank: 'AU Small Finance Bank', cat: 'Private Bank', product: 'Used Car Loan (Up to 200%)', roi: null, ltv: 160, tenure: '60 Months', women: 'Fast Valuation', fee: '1.00% + GST', tatHours: 36, tatLabel: '36 Hrs' },
             { id: 'R-07', bank: 'Shriram Finance', cat: 'Auto & Used Car NBFC', product: 'Used Car Loan (Up to 200%)', roi: 10.0, ltv: 180, tenure: '60 Months', women: 'Flexible Income', fee: '1.50% + GST', tatHours: 36, tatLabel: '36–48 Hrs' },
@@ -1329,42 +1330,42 @@
             { id: 'R-21', bank: 'South Indian Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: 'Available', fee: '0.50% (Max ₹10k)', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-22', bank: 'State Bank of India (SBI)', cat: 'PSU Bank', product: 'Home Loan', roi: 8.0, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.35% (Max ₹12k)', tatHours: 72, tatLabel: '3–5 Days' },
             { id: 'R-23', bank: 'Punjab & Sind Bank', cat: 'PSU Bank', product: 'Home Loan', roi: 8.1, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.50% of Loan', tatHours: 72, tatLabel: '3–5 Days' },
-            { id: 'R-24', bank: 'Federal Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.50% (Max ₹7.5k)', tatHours: 48, tatLabel: '48 Hrs' },
+            { id: 'R-24', bank: 'Federal Bank', cat: 'Private Bank', product: 'Home Loan', roi: 7.90, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.50% (Max ₹7.5k)', tatHours: 48, tatLabel: '48 Hrs' },
             { id: 'R-25', bank: 'Bajaj Housing Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: 8.2, ltv: 90, tenure: '32 Years', women: 'Available', fee: '1.00% – 2.00%', tatHours: 48, tatLabel: '48 Hrs' },
-            { id: 'R-26', bank: 'IDBI Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.50% + GST', tatHours: 72, tatLabel: '3–4 Days' },
+            { id: 'R-26', bank: 'IDBI Bank', cat: 'Private Bank', product: 'Home Loan', roi: 8.00, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.50% + GST', tatHours: 72, tatLabel: '3–4 Days' },
             { id: 'R-27', bank: 'ICICI Bank', cat: 'Private Bank', product: 'Home Loan', roi: 9.25, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: '0.25% – 0.50%', tatHours: 48, tatLabel: '48–72 Hrs' },
-            { id: 'R-28', bank: 'Karnataka Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: 'Available', fee: '0.25% of Loan', tatHours: 72, tatLabel: '3–4 Days' },
+            { id: 'R-28', bank: 'Karnataka Bank', cat: 'Private Bank', product: 'Home Loan', roi: 7.90, ltv: 90, tenure: '30 Years', women: 'Available', fee: '0.25% of Loan', tatHours: 72, tatLabel: '3–4 Days' },
             { id: 'R-29', bank: 'PNB Housing Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: 8.75, ltv: 90, tenure: '30 Years', women: 'Available', fee: 'Up to 0.25%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-30', bank: 'ICICI Home Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: 9.3, ltv: 90, tenure: '30 Years', women: 'Available', fee: '0.25% – 0.50%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-31', bank: 'AU Small Finance Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: 'Available', fee: '1.50%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-32', bank: 'Kotak Mahindra Bank', cat: 'Private Bank', product: 'Home Loan', roi: 8.25, ltv: 90, tenure: '30 Years', women: 'Zero Online Fee', fee: 'Up to 2% (0 Online)', tatHours: 48, tatLabel: '48 Hrs' },
-            { id: 'R-33', bank: 'Yes Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '35 Years', women: '35-Yr Tenure', fee: 'Up to 2.00%', tatHours: 48, tatLabel: '48–72 Hrs' },
+            { id: 'R-33', bank: 'Yes Bank', cat: 'Private Bank', product: 'Home Loan', roi: 8.65, ltv: 90, tenure: '35 Years', women: '35-Yr Tenure', fee: 'Up to 2.00%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-34', bank: 'Axis Bank', cat: 'Private Bank', product: 'Home Loan', roi: 8.4, ltv: 90, tenure: '30 Years', women: '0.05% Concession', fee: 'Up to 1.00%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-35', bank: 'Aditya Birla Housing Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: 8.18, ltv: 90, tenure: '30 Years', women: 'Available', fee: '1.00%', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-36', bank: 'IDFC FIRST Bank', cat: 'Private Bank', product: 'Home Loan', roi: 7.75, ltv: 90, tenure: '30 Years', women: 'Available', fee: 'Up to 3.00%', tatHours: 48, tatLabel: '48 Hrs' },
             { id: 'R-37', bank: 'Shriram Housing Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: null, ltv: 90, tenure: '30 Years', women: 'Flexible Income', fee: '0.50% + GST', tatHours: 48, tatLabel: '48–72 Hrs' },
             { id: 'R-38', bank: 'L&T Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: null, ltv: 90, tenure: '25 Years', women: 'Digital Sanction', fee: '1.00%', tatHours: 48, tatLabel: '48 Hrs' },
             { id: 'R-39', bank: 'Tata Capital Housing Finance', cat: 'Housing Finance (HFC)', product: 'Home Loan', roi: 8.35, ltv: 90, tenure: '30 Years', women: 'Available', fee: '2.00%', tatHours: 48, tatLabel: '48–72 Hrs' },
-            { id: 'R-40', bank: 'RBL Bank', cat: 'Private Bank', product: 'Home Loan', roi: null, ltv: 90, tenure: '25 Years', women: 'Available', fee: '1.00%', tatHours: 48, tatLabel: '48 Hrs' },
+            { id: 'R-40', bank: 'RBL Bank', cat: 'Private Bank', product: 'Home Loan', roi: 9.00, ltv: 90, tenure: '25 Years', women: 'Available', fee: '1.00%', tatHours: 48, tatLabel: '48 Hrs' },
 
             /* LOAN AGAINST PROPERTY (LAP) */
             { id: 'R-41', bank: 'State Bank of India (SBI)', cat: 'PSU Bank', product: 'Loan Against Property (LAP)', roi: 9.7, ltv: 75, tenure: '15 Years', women: 'Commercial & Res.', fee: '0.50% + GST', tatHours: 96, tatLabel: '4–6 Days' },
-            { id: 'R-42', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Loan Against Property (LAP)', roi: null, ltv: 75, tenure: '15 Years', women: 'High Ticket', fee: '0.75% + GST', tatHours: 72, tatLabel: '3–4 Days' },
-            { id: 'R-43', bank: 'ICICI Bank', cat: 'Private Bank', product: 'Loan Against Property (LAP)', roi: null, ltv: 75, tenure: '15 Years', women: 'OD / Term', fee: '0.75% + GST', tatHours: 72, tatLabel: '3–4 Days' },
-            { id: 'R-44', bank: 'Piramal Finance', cat: 'Housing Finance (HFC)', product: 'Loan Against Property (LAP)', roi: null, ltv: 80, tenure: '15 Years', women: 'Up to 80% LTV', fee: '1.00% + GST', tatHours: 48, tatLabel: '48–72 Hrs' },
+            { id: 'R-42', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Loan Against Property (LAP)', roi: 9.15, ltv: 75, tenure: '15 Years', women: 'High Ticket', fee: '0.75% + GST', tatHours: 72, tatLabel: '3–4 Days' },
+            { id: 'R-43', bank: 'ICICI Bank', cat: 'Private Bank', product: 'Loan Against Property (LAP)', roi: 11.35, ltv: 75, tenure: '15 Years', women: 'OD / Term', fee: '0.75% + GST', tatHours: 72, tatLabel: '3–4 Days' },
+            { id: 'R-44', bank: 'Piramal Finance', cat: 'Housing Finance (HFC)', product: 'Loan Against Property (LAP)', roi: 11.50, ltv: 80, tenure: '15 Years', women: 'Up to 80% LTV', fee: '1.00% + GST', tatHours: 48, tatLabel: '48–72 Hrs' },
 
             /* BUSINESS & MSME LOAN */
-            { id: 'R-45', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Business & MSME Loan', roi: null, ltv: 100, tenure: '48 Months', women: 'Collateral-Free', fee: '1.50% + GST', tatHours: 48, tatLabel: '48 Hrs' },
-            { id: 'R-46', bank: 'IDFC FIRST Bank', cat: 'Private Bank', product: 'Business & MSME Loan', roi: null, ltv: 100, tenure: '48 Months', women: 'GST / Banking', fee: '1.50% + GST', tatHours: 36, tatLabel: '36 Hrs' },
+            { id: 'R-45', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Business & MSME Loan', roi: 13.25, ltv: 100, tenure: '48 Months', women: 'Collateral-Free', fee: '1.50% + GST', tatHours: 48, tatLabel: '48 Hrs' },
+            { id: 'R-46', bank: 'IDFC FIRST Bank', cat: 'Private Bank', product: 'Business & MSME Loan', roi: 12.99, ltv: 100, tenure: '48 Months', women: 'GST / Banking', fee: '1.50% + GST', tatHours: 36, tatLabel: '36 Hrs' },
             { id: 'R-47', bank: 'Bajaj Finserv', cat: 'Business & Personal NBFC', product: 'Business & MSME Loan', roi: null, ltv: 100, tenure: '60 Months', women: 'Flexi OD', fee: '2.00% + GST', tatHours: 24, tatLabel: '24 Hrs' },
 
             /* PERSONAL LOAN */
-            { id: 'R-48', bank: 'Axis Bank', cat: 'Private Bank', product: 'Personal Loan', roi: null, ltv: 100, tenure: '60 Months', women: 'Salaried Special', fee: '1.50% + GST', tatHours: 24, tatLabel: '24 Hrs' },
-            { id: 'R-49', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Personal Loan', roi: null, ltv: 100, tenure: '60 Months', women: 'Fast Disbursal Process', fee: '₹4,999 + GST', tatHours: 24, tatLabel: '24 Hrs' },
+            { id: 'R-48', bank: 'Axis Bank', cat: 'Private Bank', product: 'Personal Loan', roi: 9.99, ltv: 100, tenure: '60 Months', women: 'Salaried Special', fee: '1.50% + GST', tatHours: 24, tatLabel: '24 Hrs' },
+            { id: 'R-49', bank: 'HDFC Bank', cat: 'Private Bank', product: 'Personal Loan', roi: 10.75, ltv: 100, tenure: '60 Months', women: 'Fast Disbursal Process', fee: '₹4,999 + GST', tatHours: 24, tatLabel: '24 Hrs' },
 
             /* NEW CAR LOAN & COMMERCIAL VEHICLE */
-            { id: 'R-50', bank: 'Bank of Baroda', cat: 'PSU Bank', product: 'New Car Loan', roi: null, ltv: 100, tenure: '84 Months', women: '100% On-Road', fee: 'Nil – ₹1,500', tatHours: 24, tatLabel: '24 Hrs' },
-            { id: 'R-51', bank: 'Cholamandalam Finance', cat: 'Auto & Used Car NBFC', product: 'Commercial Vehicle & Equipment', roi: null, ltv: 95, tenure: '60 Months', women: 'Truck, Tipper & JCB', fee: '1.25% + GST', tatHours: 48, tatLabel: '48 Hrs' }
+            { id: 'R-50', bank: 'Bank of Baroda', cat: 'PSU Bank', product: 'New Car Loan', roi: 8.35, ltv: 100, tenure: '84 Months', women: '100% On-Road', fee: 'Nil – ₹1,500', tatHours: 24, tatLabel: '24 Hrs' },
+            { id: 'R-51', bank: 'Cholamandalam Finance', cat: 'Auto & Used Car NBFC', product: 'Commercial Vehicle & Equipment', roi: 9.00, ltv: 95, tenure: '60 Months', women: 'Truck, Tipper & JCB', fee: '1.25% + GST', tatHours: 48, tatLabel: '48 Hrs' }
         ];
 
         var DEFAULT_GALLERY_ITEMS = [
