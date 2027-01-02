@@ -555,7 +555,7 @@ var CONFIG = {
   IDLE_WARN_MS: 25 * 60 * 1000,
   MAX_ATTEMPTS: 5,
   LOCK_MS: 5 * 60 * 1000,
-  APP_VERSION: '2027-01-02-corporate-login-v34'
+  APP_VERSION: '2027-01-02-closure-checklist-v35'
 };
 var KEYS = {
   admin: 'wpl_v4_admin', staff: 'wpl_v4_staff', partners: 'wpl_v4_partners',
@@ -1158,7 +1158,80 @@ function stageGateMessage(c, fromStage, toStage) {
     return 'Sanction stage ke liye pehle sanction letter upload karen ' +
       '(case ke Sanction hisse mein). Bina sanction letter stage aage nahi badhega.';
   }
+  var closureMsg = closureGateMessage(c, from, to);
+  if (closureMsg) return closureMsg;
   return null;
+}
+
+/* Closure checklist (2027-01-02, user ka niyam): file
+   Disbursement ya Reject tabhi hogi jab saari formalities
+   complete hon — documents aaye hain, bank login hua tha,
+   sanction hua tha. Reject par bank ki taraf se proper
+   justification/clarification ka poora byora case mein
+   bharna lazmi hai; khali ho to Reject nahi hoga.
+   Yahi rok server (worker) par bhi hai. MD bypass pehle
+   ke gates jaisa rakha hai (user se pakka karna hai).
+   Gate sirf band hone par hai — pehle se Disbursement/
+   Rejected khadi purani file ke edit par nahi. */
+var REJECT_REASONS = ['', 'CIBIL Low', 'Income Kam', 'Property Issue',
+  'Documents Adhoore', 'Bank Login Nahi Hua / Customer Mana',
+  'Customer Ne Mana Kiya', 'Other'];
+function closureMissing(c, toStage) {
+  var miss = [];
+  if (!c) return miss;
+  if (toStage === 'Disbursement') {
+    var pend = pendingDocs(c);
+    if (pend.length) miss.push(pend.length + ' document(s) pending/rejected (' +
+      pend.map(function (d) { return d.name; }).join(', ') + ')');
+    if (!caseAppNo(c)) miss.push('Bank login application number nahi hai');
+    if (!hasSanctionLetter(c)) miss.push('Sanction letter upload nahi hai');
+    if (!(Number((c.sanction || {}).amount || c.sanctionAmount || 0) > 0))
+      miss.push('Sanction amount nahi bhara hai');
+    if (!isActuallyDisbursed(c))
+      miss.push('Disbursement amount aur date nahi bhari hai (Disbursement tab)');
+  }
+  if (toStage === 'Rejected') {
+    if (!String(c.rejectReason || '').trim())
+      miss.push('Reject reason chunein');
+    if (String(c.rejectJustification || '').trim().length < 10)
+      miss.push('Bank justification / clarification ka poora byora likhein');
+  }
+  return miss;
+}
+function closureGateMessage(c, fromStage, toStage) {
+  if (isAdmin()) return null;
+  var from = canonicalStage(fromStage), to = canonicalStage(toStage);
+  if (to === 'Disbursement' && STAGES.indexOf(from) < STAGES.indexOf('Disbursement')) {
+    var miss = closureMissing(c, 'Disbursement');
+    if (miss.length) return 'File band nahi hogi — formalities adhoori hain: ' +
+      miss.join('; ') + '. Pehle ye complete karen, phir Disbursement karen.';
+  }
+  if (to === 'Rejected' && from !== 'Rejected') {
+    var missR = closureMissing(c, 'Rejected');
+    if (missR.length) return 'Reject nahi hoga — ' + missR.join('; ') +
+      '. Bank ka justification case mein bharna lazmi hai.';
+  }
+  return null;
+}
+function closureChecklistHtml(c) {
+  var pend = pendingDocs(c).length;
+  var row = function (ok, label) {
+    return '<div>' + (ok ? '✅' : '❌') + ' ' + esc(label) + '</div>';
+  };
+  var html = '<div class="note-box"><b>Closure Checklist</b> — file Disbursement/Reject tabhi hogi jab sab complete ho.' +
+    row(!pend, 'Documents complete' + (pend ? ' (' + pend + ' pending/rejected)' : '')) +
+    row(!!caseAppNo(c), 'Bank login hua (Application No.' +
+      (caseAppNo(c) ? ': ' + caseAppNo(c) : ' nahi hai') + ')') +
+    row(hasSanctionLetter(c), 'Sanction letter uploaded') +
+    row(Number((c.sanction || {}).amount || c.sanctionAmount || 0) > 0,
+      'Sanction amount bhara hai') +
+    row(isActuallyDisbursed(c), 'Disbursement amount + date bhari hai');
+  if (canonicalStage(c.stage) === 'Rejected') {
+    html += '<div style="margin-top:6px"><b>Reject Reason:</b> ' +
+      esc(c.rejectReason || '—') + '<br><b>Bank Justification:</b> ' +
+      esc(c.rejectJustification || '—') + '</div>';
+  }
+  return html + '</div>';
 }
 var MD_ONLY_SECTIONS = ['payout', 'invoice', 'grid', 'business', 'loginreport', 'audit', 'staff', 'dsa', 'sitaara'];
 function staffName(id) {
@@ -5453,6 +5526,8 @@ function openCaseForm(id, asDraft, fromLead) {
     fld('cf-follow', 'Follow-up date', c ? c.followUpDate : '', 'date') +
     fld('cf-asset', 'Asset (gaadi/property detail)', c ? c.asset : '', 'text', true) +
     txt('cf-note', 'Note', c ? c.note : lead ? lead.note : '', true) +
+    sel('cf-reject-reason', 'Reject Reason (Reject karne par zaroori)', REJECT_REASONS, c ? c.rejectReason || '' : '') +
+    txt('cf-reject-just', 'Bank Justification / Clarification (Reject par poora byora lazmi)', c ? c.rejectJustification || '' : '', true) +
     '</div><div id="cf-dept-note" class="note-box"></div>' +
     '<div class="row" style="margin-top:12px">' +
     '<button class="btn" onclick="saveCaseForm(\'' + escJs(id || '') + '\',' + (asDraft ? 'true' : 'false') + ',\'' + escJs(fromLead || '') + '\')">Save</button>' +
@@ -5482,7 +5557,9 @@ async function saveCaseForm(id, asDraft, fromLead) {
   /* Stage gate: Bank Login = application number (form wala
      khaana), Sanction = letter pehle upload. */
   if (existingCase) {
-    var gateCase = Object.assign({}, existingCase, { lan: val('cf-lan') });
+    var gateCase = Object.assign({}, existingCase, { lan: val('cf-lan'),
+      rejectReason: val('cf-reject-reason'),
+      rejectJustification: val('cf-reject-just') });
     var gateMsg = stageGateMessage(gateCase, existingCase.stage, chosenStage);
     if (gateMsg) { toast(gateMsg); return; }
   }
@@ -5517,6 +5594,8 @@ async function saveCaseForm(id, asDraft, fromLead) {
   c.partnerCode = val('cf-partner');
   c.city = val('cf-city'); c.lan = val('cf-lan');
   c.followUpDate = val('cf-follow'); c.asset = val('cf-asset'); c.note = val('cf-note');
+  if (val('cf-reject-reason')) c.rejectReason = val('cf-reject-reason');
+  if (val('cf-reject-just')) c.rejectJustification = val('cf-reject-just');
   c.draft = !!asDraft;
   ensureDocuments(c); ensurePdd(c);
   if (isNew) caseHistory(c, c.stage, asDraft ? 'Draft case bana' : 'Case punch hua');
@@ -5608,7 +5687,10 @@ function caseInfoHtml(c) {
     sel('st-stage', 'Stage badlein', stageOptionsFor(c.stage), displayStage(c.stage)) +
     fld('st-appno', 'Bank Application No. (Bank Login ke liye zaroori)', caseAppNo(c)) +
     fld('st-follow', 'Follow-up date', c.followUpDate, 'date') +
-    txt('st-note', 'Stage note', '', true) + '</div>' +
+    txt('st-note', 'Stage note', '', true) +
+    sel('st-reject-reason', 'Reject Reason (Reject karne par zaroori)', REJECT_REASONS, c.rejectReason || '') +
+    txt('st-reject-just', 'Bank Justification / Clarification (Reject par poora byora lazmi)', c.rejectJustification || '', true) +
+    '</div>' + closureChecklistHtml(c) +
     '<div class="row" style="margin-top:10px">' +
     '<button class="btn" onclick="saveStageForm(\'' + escJs(c.id) + '\')">Save Stage</button>' +
     (isPartner() || isBankExecutive() ? '' : '<button class="btn secondary" onclick="openCaseForm(\'' + escJs(c.id) + '\')">Edit Case</button>') +
@@ -5633,18 +5715,25 @@ async function saveStageForm(id) {
      sanction letter Sanction hisse se upload hoga. */
   var appNo = val('st-appno');
   var gateMsg2 = stageGateMessage(
-    Object.assign({}, c, { lan: appNo || c.lan }), old, newStage);
+    Object.assign({}, c, { lan: appNo || c.lan,
+      rejectReason: val('st-reject-reason'),
+      rejectJustification: val('st-reject-just') }), old, newStage);
   if (gateMsg2) {
     toast(gateMsg2);
     if (newStage === 'Sanction') openCaseDetail(id, 'sanction');
     return;
   }
   if (appNo) c.lan = appNo;
+  if (val('st-reject-reason')) c.rejectReason = val('st-reject-reason');
+  if (val('st-reject-just')) c.rejectJustification = val('st-reject-just');
   if (!isAdmin() && old === 'Payout') newStage = 'Payout';
   if (!isAdmin() && newStage === 'Payout') newStage = 'Disbursement';
   c.stage = newStage;
   c.followUpDate = val('st-follow');
-  caseHistory(c, displayStage(newStage), val('st-note') || ('Stage: ' + displayStage(old) + ' -> ' + displayStage(newStage)));
+  caseHistory(c, displayStage(newStage), val('st-note') ||
+    (newStage === 'Rejected'
+      ? 'Rejected — ' + (c.rejectReason || '') + ': ' + (c.rejectJustification || '')
+      : 'Stage: ' + displayStage(old) + ' -> ' + displayStage(newStage)));
   if (newStage === 'Disbursement' && !ensurePdd(c).items.length) {
     var due = new Date(); due.setDate(due.getDate() + 30);
     var dueIso = due.toISOString().slice(0, 10);
@@ -6048,8 +6137,10 @@ async function saveDisbursement(id) {
   c.disbursedAmount = c.disbursement.disbursedAmount;
   c.disbursedDate = c.disbursement.date;
   var disbStageHeld = false;
+  var closureMsg = closureGateMessage(c, c.stage, 'Disbursement');
   if (isActuallyDisbursed(c) && stageIndex(c.stage) < stageIndex('Disbursement')) {
-    if (canMoveStage(c.stage, 'Disbursement')) {
+    if (closureMsg) { disbStageHeld = true; }
+    else if (canMoveStage(c.stage, 'Disbursement')) {
       c.stage = 'Disbursement';
       caseHistory(c, 'Disbursement', 'Disbursed ' + fmtRs(c.disbursement.disbursedAmount));
     } else disbStageHeld = true;
@@ -6068,7 +6159,8 @@ async function saveDisbursement(id) {
   if (isUsedCarCase(c) && isActuallyDisbursed(c) && !c.disbEmail && !isPartner() && !isBankExecutive()) {
     openDisbEmailForm(id); return;
   }
-  if (disbStageHeld) toast('Disbursement detail save ho gaya, lekin stage step by step badlega — pehle Sanction stage tak le jayen.');
+  if (disbStageHeld && closureMsg) toast(closureMsg);
+  else if (disbStageHeld) toast('Disbursement detail save ho gaya, lekin stage step by step badlega — pehle Sanction stage tak le jayen.');
 }
 function openDoForm(caseId, idx) {
   var c = findCase(caseId); if (!c) return;
